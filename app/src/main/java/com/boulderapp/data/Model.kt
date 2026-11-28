@@ -6,6 +6,36 @@ import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
 import androidx.room.PrimaryKey
+import org.json.JSONArray
+import org.json.JSONObject
+
+enum class GradSystem { EUROPAEISCH, EIGENES }
+
+data class GradStufe(
+    val name: String,
+    val beschreibung: String = ""
+)
+
+fun stufenZuJson(stufen: List<GradStufe>): String {
+    val arr = JSONArray()
+    stufen.forEach { s ->
+        arr.put(JSONObject().put("name", s.name).put("beschreibung", s.beschreibung))
+    }
+    return arr.toString()
+}
+
+fun stufenAusJson(json: String?): List<GradStufe> {
+    if (json.isNullOrBlank()) return emptyList()
+    return try {
+        val arr = JSONArray(json)
+        (0 until arr.length()).map { i ->
+            val o = arr.getJSONObject(i)
+            GradStufe(name = o.optString("name"), beschreibung = o.optString("beschreibung"))
+        }
+    } catch (e: Exception) {
+        emptyList()
+    }
+}
 
 @Entity(
     tableName = "halle",
@@ -13,7 +43,9 @@ import androidx.room.PrimaryKey
 )
 data class Halle(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
-    val name: String
+    val name: String,
+    val system: GradSystem = GradSystem.EUROPAEISCH,
+    val stufenJson: String = "[]"
 )
 
 data class HalleMitCount(

@@ -24,18 +24,27 @@ class BoulderRepository(private val db: AppDatabase, private val context: Contex
     }
 
     fun hallenMitCount(): Flow<List<HalleMitCount>> = db.halleDao().getAllMitCount()
+    fun halleByName(name: String): Flow<Halle?> = db.halleDao().byNameFlow(name)
 
-    // Umbenennen inkl. aller Boulder dieser Halle; false wenn der Name schon vergeben ist
-    suspend fun renameHalle(id: Long, neuerName: String): Boolean {
+    suspend fun addHalleMitSystem(name: String, system: GradSystem, stufen: List<GradStufe>): Halle {
+        val h = addHalle(name)
+        val aktualisiert = h.copy(system = system, stufenJson = stufenZuJson(stufen))
+        if (aktualisiert != h) db.halleDao().update(aktualisiert)
+        return aktualisiert
+    }
+
+    // Name und/oder System ändern; Boulder werden bei Namensänderung mit umbenannt.
+    // false wenn der neue Name schon vergeben ist.
+    suspend fun updateHalle(h: Halle, neuerName: String, system: GradSystem, stufen: List<GradStufe>): Boolean {
         val neu = neuerName.trim()
         if (neu.isBlank()) return false
         val kollission = db.halleDao().byName(neu)
-        if (kollission != null && kollission.id != id) return false
-        val alt = db.halleDao().byId(id)?.name ?: return false
-        if (alt == neu) return true
+        if (kollission != null && kollission.id != h.id) return false
+        val alt = db.halleDao().byId(h.id) ?: return false
+        val geaendert = h.copy(name = neu, system = system, stufenJson = stufenZuJson(stufen))
         db.withTransaction {
-            db.halleDao().updateName(id, neu)
-            db.boulderDao().updateHalleName(alt, neu)
+            db.halleDao().update(geaendert)
+            if (alt.name != neu) db.boulderDao().updateHalleName(alt.name, neu)
         }
         return true
     }

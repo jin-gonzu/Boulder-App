@@ -26,11 +26,24 @@ class BoulderApplication : Application() {
                 )
             }
         }
+
+        // Fügt das Schwierigkeitssystem pro Halle hinzu; bestehende Hallen
+        // bekommen das europäische Standard-System (Font-Skala).
+        val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "ALTER TABLE halle ADD COLUMN system TEXT NOT NULL DEFAULT 'EUROPAEISCH'"
+                )
+                db.execSQL(
+                    "ALTER TABLE halle ADD COLUMN stufenJson TEXT NOT NULL DEFAULT '[]'"
+                )
+            }
+        }
     }
 
     val database by lazy {
         Room.databaseBuilder(this, AppDatabase::class.java, "boulder.db")
-            .addMigrations(MIGRATION_1_2)
+            .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
             .build()
     }
     val repository by lazy { BoulderRepository(database, applicationContext) }

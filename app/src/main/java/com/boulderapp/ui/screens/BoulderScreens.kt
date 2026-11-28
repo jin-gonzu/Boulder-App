@@ -60,6 +60,8 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import com.boulderapp.data.Boulder
+import com.boulderapp.data.GradSystem
+import com.boulderapp.data.stufenAusJson
 import com.boulderapp.ui.AddBoulderViewModel
 import com.boulderapp.ui.BoulderDetailViewModel
 import com.boulderapp.ui.BoulderListViewModel
@@ -177,6 +179,7 @@ fun AddBoulderScreen(vm: AddBoulderViewModel, onDone: () -> Unit) {
     val scope = rememberCoroutineScope()
     val existing by vm.existing.collectAsState()
     val hallen by vm.hallen.collectAsState()
+    val gewaehlteHalle by vm.gewaehlteHalle.collectAsState()
 
     LaunchedEffect(existing) {
         if (!geladen && existing != null) {
@@ -184,6 +187,7 @@ fun AddBoulderScreen(vm: AddBoulderViewModel, onDone: () -> Unit) {
             editId = b.id
             name = b.name
             halle = b.halle
+            vm.onHalleGeaendert(b.halle)
             sektor = b.sektor
             farbe = b.farbe
             grad = b.grad
@@ -252,6 +256,7 @@ fun AddBoulderScreen(vm: AddBoulderViewModel, onDone: () -> Unit) {
                                 text = { Text(n) },
                                 onClick = {
                                     halle = n
+                                    vm.onHalleGeaendert(n)
                                     neueHalleOffen = false
                                     halleMenuOpen = false
                                 },
@@ -285,6 +290,7 @@ fun AddBoulderScreen(vm: AddBoulderViewModel, onDone: () -> Unit) {
                             onClick = {
                                 vm.addHalle(neueHalle) { neuerName ->
                                     halle = neuerName
+                                    vm.onHalleGeaendert(neuerName)
                                     neueHalle = ""
                                     neueHalleOffen = false
                                 }
@@ -323,14 +329,49 @@ fun AddBoulderScreen(vm: AddBoulderViewModel, onDone: () -> Unit) {
                 }
             }
             item {
+                val system = gewaehlteHalle?.system ?: GradSystem.EUROPAEISCH
+                val stufen = remember(gewaehlteHalle?.stufenJson) {
+                    stufenAusJson(gewaehlteHalle?.stufenJson)
+                }
                 OutlinedTextField(
                     grad, { grad = it }, Modifier.fillMaxWidth(),
-                    label = { Text("Schwierigkeit (z. B. 7A+)") }, singleLine = true
+                    label = {
+                        Text(
+                            if (system == GradSystem.EIGENES) "Stufe (System der Halle)"
+                            else "Schwierigkeit (z. B. 7A+)"
+                        )
+                    }, singleLine = true
                 )
                 Spacer(Modifier.height(4.dp))
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    GRAD_VORSCHLAEGE.forEach { g ->
-                        AssistChip(onClick = { grad = g }, label = { Text(g) })
+                when {
+                    system == GradSystem.EIGENES && stufen.isNotEmpty() -> {
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            stufen.forEach { s ->
+                                AssistChip(
+                                    onClick = { grad = s.name },
+                                    label = {
+                                        Text(
+                                            if (s.beschreibung.isBlank()) s.name
+                                            else "${s.name} · ${s.beschreibung}"
+                                        )
+                                    }
+                                )
+                            }
+                        }
+                    }
+                    system == GradSystem.EIGENES -> {
+                        Text(
+                            "Diese Halle hat ein eigenes System ohne Stufen — Freitext möglich.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.secondary
+                        )
+                    }
+                    else -> {
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            GRAD_VORSCHLAEGE.forEach { g ->
+                                AssistChip(onClick = { grad = g }, label = { Text(g) })
+                            }
+                        }
                     }
                 }
             }

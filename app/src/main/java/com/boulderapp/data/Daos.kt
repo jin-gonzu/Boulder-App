@@ -25,6 +25,9 @@ interface HalleDao {
     @Query("SELECT * FROM halle WHERE name = :name LIMIT 1")
     suspend fun byName(name: String): Halle?
 
+    @Query("SELECT * FROM halle WHERE name = :name LIMIT 1")
+    fun byNameFlow(name: String): Flow<Halle?>
+
     @Query("SELECT * FROM halle WHERE id = :id LIMIT 1")
     suspend fun byId(id: Long): Halle?
 
@@ -36,6 +39,9 @@ interface HalleDao {
 
     @Query("UPDATE halle SET name = :neu WHERE id = :id")
     suspend fun updateName(id: Long, neu: String)
+
+    @Update
+    suspend fun update(h: Halle)
 
     @Delete
     suspend fun delete(h: Halle)
