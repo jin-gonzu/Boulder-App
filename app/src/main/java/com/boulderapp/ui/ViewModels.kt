@@ -1,0 +1,107 @@
+package com.boulderapp.ui
+
+import android.graphics.Bitmap
+import android.net.Uri
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.viewModelScope
+import com.boulderapp.data.Begehung
+import com.boulderapp.data.BegehungMitBoulder
+import com.boulderapp.data.Boulder
+import com.boulderapp.data.BoulderRepository
+import com.boulderapp.data.GradCount
+import com.boulderapp.data.Halle
+import com.boulderapp.data.MonatCount
+import com.boulderapp.data.TopBoulder
+import com.boulderapp.data.Totals
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+
+fun <T : ViewModel> factoryOf(creator: () -> T): ViewModelProvider.Factory =
+    object : ViewModelProvider.Factory {
+        @Suppress("UNCHECKED_CAST")
+        override fun <VM : ViewModel> create(modelClass: Class<VM>): VM = creator() as VM
+    }
+
+class BoulderListViewModel(private val repo: BoulderRepository) : ViewModel() {
+    private val _query = MutableStateFlow("")
+    val query: StateFlow<String> = _query.asStateFlow()
+    val boulder: StateFlow<List<Boulder>> = _query
+        .flatMapLatest { q -> if (q.isBlank()) repo.allBoulder() else repo.searchBoulder(q) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+    fun onQuery(q: String) { _query.value = q }
+}
+
+class AddBoulderViewModel(private val repo: BoulderRepository, private val editId: Long?) : ViewModel() {
+    val existing: StateFlow<Boulder?> =
+        if (editId != null) {
+            repo.boulderById(editId).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
+        } else {
+            MutableStateFlow(null)
+        }
+
+    val hallen: StateFlow<List<Halle>> = repo.hallen()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    fun addHalle(name: String, onAdded: (String) -> Unit) = viewModelScope.launch {
+        val h = repo.addHalle(name)
+        onAdded(h.name)
+    }
+
+    fun save(b: Boulder, isEdit: Boolean, onDone: () -> Unit) = viewModelScope.launch {
+        if (isEdit) repo.updateBoulder(b) else repo.insertBoulder(b)
+        onDone()
+    }
+
+    suspend fun saveBitmap(bitmap: Bitmap): String = repo.saveBitmap(bitmap)
+    suspend fun saveUri(uri: Uri): String? = repo.saveUri(uri)
+}
+
+class BoulderDetailViewModel(private val repo: BoulderRepository, val boulderId: Long) : ViewModel() {
+    val boulder: StateFlow<Boulder?> = repo.boulderById(boulderId)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
+    val begehungen = repo.begehungenForBoulder(boulderId)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    fun delete(b: Boulder, onDone: () -> Unit) = viewModelScope.launch {
+        repo.deleteBoulder(b)
+        onDone()
+    }
+
+    fun deleteBegehung(b: Begehung) = viewModelScope.launch { repo.deleteBegehung(b) }
+}
+
+class LogbuchViewModel(private val repo: BoulderRepository) : ViewModel() {
+    val eintraege: StateFlow<List<BegehungMitBoulder>> = repo.begehungenWithBoulder()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    fun exportJson(onResult: (String) -> Unit) = viewModelScope.launch {
+        onResult(repo.exportJson())
+    }
+}
+
+class AddBegehungViewModel(private val repo: BoulderRepository, val boulderId: Long) : ViewModel() {
+    val boulder: StateFlow<Boulder?> = repo.boulderById(boulderId)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
+
+    fun save(b: Begehung, onDone: () -> Unit) = viewModelScope.launch {
+        repo.insertBegehung(b)
+        onDone()
+    }
+}
+
+class StatistikViewModel(private val repo: BoulderRepository) : ViewModel() {
+    val proGrad: StateFlow<List<GradCount>> = repo.countPerGrad()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+    val totals: StateFlow<Totals?> = repo.totals()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
+    val proMonat: StateFlow<List<MonatCount>> = repo.perMonth()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+    val top: StateFlow<List<TopBoulder>> = repo.topByVersuche()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+}

@@ -1,0 +1,510 @@
+package com.boulderapp.ui.screens
+
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.AssistChip
+import androidx.compose.material3.Card
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExposedDropdownMenuBox
+import androidx.compose.material3.ExposedDropdownMenuDefaults
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.unit.dp
+import coil.compose.AsyncImage
+import com.boulderapp.data.Boulder
+import com.boulderapp.ui.AddBoulderViewModel
+import com.boulderapp.ui.BoulderDetailViewModel
+import com.boulderapp.ui.BoulderListViewModel
+import kotlinx.coroutines.launch
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun BoulderListScreen(
+    vm: BoulderListViewModel,
+    onOpen: (Long) -> Unit,
+    onAdd: () -> Unit
+) {
+    val boulder by vm.boulder.collectAsState()
+    val query by vm.query.collectAsState()
+
+    Scaffold(
+        topBar = { TopAppBar(title = { Text("Boulder") }) },
+        floatingActionButton = {
+            FloatingActionButton(onClick = onAdd) { Icon(Icons.Filled.Add, "Neuer Boulder") }
+        }
+    ) { padding ->
+        Column(Modifier.padding(padding)) {
+            OutlinedTextField(
+                value = query,
+                onValueChange = vm::onQuery,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 8.dp),
+                placeholder = { Text("Suche: Name, Halle, Grad …") },
+                leadingIcon = { Icon(Icons.Filled.Search, null) },
+                singleLine = true
+            )
+            if (boulder.isEmpty()) {
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    Text(
+                        "Noch keine Boulder angelegt.\nTippe auf + um eine Route einzutragen.",
+                        color = MaterialTheme.colorScheme.secondary
+                    )
+                }
+            } else {
+                LazyColumn(contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)) {
+                    items(boulder, key = { it.id }) { b ->
+                        BoulderCard(b = b, onClick = { onOpen(b.id) })
+                        Spacer(Modifier.height(8.dp))
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun BoulderCard(b: Boulder, onClick: () -> Unit) {
+    Card(Modifier
+        .fillMaxWidth()
+        .clickable(onClick = onClick)) {
+        Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (b.fotoPfad != null) {
+                AsyncImage(
+                    model = "file://${b.fotoPfad}",
+                    contentDescription = null,
+                    modifier = Modifier
+                        .size(64.dp)
+                        .clip(RoundedCornerShape(8.dp)),
+                    contentScale = ContentScale.Crop
+                )
+                Spacer(Modifier.width(12.dp))
+            }
+            Column(Modifier.weight(1f)) {
+                Text(b.name, style = MaterialTheme.typography.titleMedium)
+                Text("${b.halle} · ${b.sektor}", style = MaterialTheme.typography.bodySmall)
+                if (b.tags.isNotBlank()) {
+                    Text(
+                        b.tags.split(",").joinToString(" ") { "#$it" },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.secondary
+                    )
+                }
+            }
+            Spacer(Modifier.width(8.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    Modifier
+                        .size(14.dp)
+                        .clip(CircleShape)
+                        .background(farbeZuColor(b.farbe))
+                )
+                Spacer(Modifier.width(4.dp))
+                Text(
+                    b.grad,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.primary
+                )
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@Composable
+fun AddBoulderScreen(vm: AddBoulderViewModel, onDone: () -> Unit) {
+    var name by remember { mutableStateOf("") }
+    var halle by remember { mutableStateOf("") }
+    var halleMenuOpen by remember { mutableStateOf(false) }
+    var neueHalle by remember { mutableStateOf("") }
+    var neueHalleOffen by remember { mutableStateOf(false) }
+    var sektor by remember { mutableStateOf("") }
+    var farbe by remember { mutableStateOf(FARBEN.first()) }
+    var grad by remember { mutableStateOf("") }
+    var tags by remember { mutableStateOf(setOf<String>()) }
+    var fotoPfad by remember { mutableStateOf<String?>(null) }
+    var kommentar by remember { mutableStateOf("") }
+    var editId by remember { mutableStateOf<Long?>(null) }
+    var geladen by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    val existing by vm.existing.collectAsState()
+    val hallen by vm.hallen.collectAsState()
+
+    LaunchedEffect(existing) {
+        if (!geladen && existing != null) {
+            val b = existing!!
+            editId = b.id
+            name = b.name
+            halle = b.halle
+            sektor = b.sektor
+            farbe = b.farbe
+            grad = b.grad
+            tags = b.tags.split(",").filter { it.isNotBlank() }.toSet()
+            fotoPfad = b.fotoPfad
+            kommentar = b.kommentar
+            geladen = true
+        }
+    }
+
+    val cameraLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.TakePicturePreview()
+    ) { bmp ->
+        if (bmp != null) scope.launch { fotoPfad = vm.saveBitmap(bmp) }
+    }
+    val galleryLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.GetContent()
+    ) { uri ->
+        if (uri != null) scope.launch { fotoPfad = vm.saveUri(uri) }
+    }
+
+    Scaffold(
+        topBar = {
+            TopAppBar(title = { Text(if (editId == null) "Neuer Boulder" else "Boulder bearbeiten") })
+        }
+    ) { padding ->
+        LazyColumn(
+            Modifier
+                .padding(padding)
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            item {
+                ExposedDropdownMenuBox(
+                    expanded = halleMenuOpen,
+                    onExpandedChange = { halleMenuOpen = it }
+                ) {
+                    OutlinedTextField(
+                        value = halle,
+                        onValueChange = {},
+                        readOnly = true,
+                        label = { Text("Welche Halle?") },
+                        placeholder = { Text("Halle auswählen …") },
+                        trailingIcon = {
+                            ExposedDropdownMenuDefaults.TrailingIcon(expanded = halleMenuOpen)
+                        },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .menuAnchor()
+                    )
+                    ExposedDropdownMenu(
+                        expanded = halleMenuOpen,
+                        onDismissRequest = { halleMenuOpen = false }
+                    ) {
+                        val namen = (hallen.map { it.name } + halle)
+                            .filter { it.isNotBlank() }
+                            .distinct()
+                        if (namen.isEmpty()) {
+                            DropdownMenuItem(
+                                text = { Text("Noch keine Hallen angelegt") },
+                                onClick = { }
+                            )
+                        }
+                        namen.forEach { n ->
+                            DropdownMenuItem(
+                                text = { Text(n) },
+                                onClick = {
+                                    halle = n
+                                    neueHalleOffen = false
+                                    halleMenuOpen = false
+                                },
+                                leadingIcon = if (halle == n) {
+                                    { Icon(Icons.Filled.Check, null) }
+                                } else null
+                            )
+                        }
+                        DropdownMenuItem(
+                            text = { Text("＋ Neue Halle hinzufügen") },
+                            onClick = {
+                                neueHalleOffen = true
+                                halleMenuOpen = false
+                            },
+                            leadingIcon = { Icon(Icons.Filled.Add, null) }
+                        )
+                    }
+                }
+                if (neueHalleOffen) {
+                    Spacer(Modifier.height(8.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        OutlinedTextField(
+                            value = neueHalle,
+                            onValueChange = { neueHalle = it },
+                            label = { Text("Name der neuen Halle") },
+                            singleLine = true,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        IconButton(
+                            onClick = {
+                                vm.addHalle(neueHalle) { neuerName ->
+                                    halle = neuerName
+                                    neueHalle = ""
+                                    neueHalleOffen = false
+                                }
+                            },
+                            enabled = neueHalle.isNotBlank()
+                        ) { Icon(Icons.Filled.Check, "Halle anlegen und übernehmen") }
+                    }
+                }
+            }
+            item {
+                OutlinedTextField(
+                    name, { name = it }, Modifier.fillMaxWidth(),
+                    label = { Text("Name") }, singleLine = true
+                )
+            }
+            item {
+                OutlinedTextField(
+                    sektor, { sektor = it }, Modifier.fillMaxWidth(),
+                    label = { Text("Sektor / Bereich") }, singleLine = true
+                )
+            }
+            item {
+                Text("Griff-Farbe", style = MaterialTheme.typography.labelLarge)
+                Spacer(Modifier.height(4.dp))
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FARBEN.forEach { f ->
+                        FilterChip(
+                            selected = farbe == f,
+                            onClick = { farbe = f },
+                            label = { Text(f) },
+                            leadingIcon = if (farbe == f) {
+                                { Icon(Icons.Filled.Check, null) }
+                            } else null
+                        )
+                    }
+                }
+            }
+            item {
+                OutlinedTextField(
+                    grad, { grad = it }, Modifier.fillMaxWidth(),
+                    label = { Text("Schwierigkeit (z. B. 7A+)") }, singleLine = true
+                )
+                Spacer(Modifier.height(4.dp))
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    GRAD_VORSCHLAEGE.forEach { g ->
+                        AssistChip(onClick = { grad = g }, label = { Text(g) })
+                    }
+                }
+            }
+            item {
+                Text("Tags", style = MaterialTheme.typography.labelLarge)
+                Spacer(Modifier.height(4.dp))
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    TAG_VORSCHLAEGE.forEach { t ->
+                        FilterChip(
+                            selected = t in tags,
+                            onClick = { tags = if (t in tags) tags - t else tags + t },
+                            label = { Text("#$t") }
+                        )
+                    }
+                }
+            }
+            item {
+                Text("Foto", style = MaterialTheme.typography.labelLarge)
+                Spacer(Modifier.height(4.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(onClick = { cameraLauncher.launch(null) }) { Text("Kamera") }
+                    OutlinedButton(onClick = { galleryLauncher.launch("image/*") }) { Text("Galerie") }
+                    if (fotoPfad != null) {
+                        OutlinedButton(onClick = { fotoPfad = null }) { Text("Entfernen") }
+                    }
+                }
+                if (fotoPfad != null) {
+                    Spacer(Modifier.height(8.dp))
+                    AsyncImage(
+                        model = "file://$fotoPfad",
+                        contentDescription = null,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(200.dp)
+                            .clip(RoundedCornerShape(12.dp)),
+                        contentScale = ContentScale.Crop
+                    )
+                }
+            }
+            item {
+                OutlinedTextField(
+                    kommentar, { kommentar = it }, Modifier.fillMaxWidth(),
+                    label = { Text("Kommentar / Beta") }, minLines = 3
+                )
+            }
+            item {
+                androidx.compose.material3.Button(
+                    onClick = {
+                        val b = Boulder(
+                            id = editId ?: 0,
+                            name = name.trim(),
+                            halle = halle.trim(),
+                            sektor = sektor.trim(),
+                            farbe = farbe,
+                            grad = grad.trim(),
+                            tags = tags.joinToString(","),
+                            fotoPfad = fotoPfad,
+                            kommentar = kommentar.trim()
+                        )
+                        vm.save(b, isEdit = editId != null, onDone = onDone)
+                    },
+                    enabled = halle.isNotBlank() && name.isNotBlank() && grad.isNotBlank(),
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text("Speichern") }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun BoulderDetailScreen(
+    vm: BoulderDetailViewModel,
+    onBack: () -> Unit,
+    onLog: (Long) -> Unit,
+    onEdit: (Long) -> Unit
+) {
+    val boulder by vm.boulder.collectAsState()
+    val begehungen by vm.begehungen.collectAsState()
+    val b = boulder ?: return
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text(b.name) },
+                navigationIcon = {
+                    IconButton(onClick = onBack) { Icon(Icons.Filled.ArrowBack, "Zurück") }
+                },
+                actions = {
+                    IconButton(onClick = { onEdit(b.id) }) { Icon(Icons.Filled.Edit, "Bearbeiten") }
+                    IconButton(onClick = { vm.delete(b, onBack) }) { Icon(Icons.Filled.Delete, "Löschen") }
+                }
+            )
+        },
+        floatingActionButton = {
+            FloatingActionButton(onClick = { onLog(b.id) }) {
+                Icon(Icons.Filled.Add, "Begehung loggen")
+            }
+        }
+    ) { padding ->
+        LazyColumn(
+            Modifier
+                .padding(padding)
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            if (b.fotoPfad != null) {
+                item {
+                    AsyncImage(
+                        model = "file://${b.fotoPfad}",
+                        contentDescription = null,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(260.dp)
+                            .clip(RoundedCornerShape(12.dp)),
+                        contentScale = ContentScale.Crop
+                    )
+                }
+            }
+            item {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(
+                        Modifier
+                            .size(16.dp)
+                            .clip(CircleShape)
+                            .background(farbeZuColor(b.farbe))
+                    )
+                    Spacer(Modifier.width(6.dp))
+                    Text(b.farbe, style = MaterialTheme.typography.bodyMedium)
+                    Spacer(Modifier.width(16.dp))
+                    Text(
+                        "Grad: ${b.grad}",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                }
+                Text("${b.halle} · ${b.sektor}", style = MaterialTheme.typography.bodySmall)
+            }
+            if (b.tags.isNotBlank()) {
+                item {
+                    Text(
+                        b.tags.split(",").joinToString(" ") { "#$it" },
+                        color = MaterialTheme.colorScheme.secondary
+                    )
+                }
+            }
+            if (b.kommentar.isNotBlank()) {
+                item { Text(b.kommentar) }
+            }
+            item {
+                Text("Begehungen (${begehungen.size})", style = MaterialTheme.typography.titleMedium)
+            }
+            items(begehungen, key = { it.id }) { g ->
+                Card(Modifier.fillMaxWidth()) {
+                    Row(
+                        Modifier.padding(12.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Text(formatDatum(g.datum), style = MaterialTheme.typography.bodySmall)
+                            Text(
+                                g.notiz.ifBlank { "—" },
+                                style = MaterialTheme.typography.bodyMedium
+                            )
+                        }
+                        AssistChip(onClick = {}, label = { Text(g.typ.name) })
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            "${g.versuche} ${if (g.versuche == 1) "Versuch" else "Versuche"}",
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    }
+                }
+            }
+        }
+    }
+}

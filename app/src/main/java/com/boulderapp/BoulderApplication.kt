@@ -1,0 +1,37 @@
+package com.boulderapp
+
+import android.app.Application
+import androidx.room.Room
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
+import com.boulderapp.data.AppDatabase
+import com.boulderapp.data.BoulderRepository
+
+class BoulderApplication : Application() {
+
+    companion object {
+        // Legt die halle-Tabelle an und übernimmt die bisher als Freitext
+        // gespeicherten Hallennamen aus bestehenden Bouldern.
+        val MIGRATION_1_2 = object : Migration(1, 2) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS halle " +
+                        "(id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, name TEXT NOT NULL)"
+                )
+                db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS index_halle_name ON halle(name)")
+                db.execSQL(
+                    "INSERT OR IGNORE INTO halle(name) " +
+                        "SELECT DISTINCT TRIM(halle) FROM boulder " +
+                        "WHERE halle IS NOT NULL AND TRIM(halle) != ''"
+                )
+            }
+        }
+    }
+
+    val database by lazy {
+        Room.databaseBuilder(this, AppDatabase::class.java, "boulder.db")
+            .addMigrations(MIGRATION_1_2)
+            .build()
+    }
+    val repository by lazy { BoulderRepository(database, applicationContext) }
+}
