@@ -6,6 +6,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Apartment
 import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.FitnessCenter
 import androidx.compose.material.icons.filled.MenuBook
@@ -33,6 +34,7 @@ import com.boulderapp.ui.AddBoulderViewModel
 import com.boulderapp.ui.BoulderAppTheme
 import com.boulderapp.ui.BoulderDetailViewModel
 import com.boulderapp.ui.BoulderListViewModel
+import com.boulderapp.ui.HallenViewModel
 import com.boulderapp.ui.LogbuchViewModel
 import com.boulderapp.ui.StatistikViewModel
 import com.boulderapp.ui.factoryOf
@@ -40,6 +42,7 @@ import com.boulderapp.ui.screens.AddBegehungScreen
 import com.boulderapp.ui.screens.AddBoulderScreen
 import com.boulderapp.ui.screens.BoulderDetailScreen
 import com.boulderapp.ui.screens.BoulderListScreen
+import com.boulderapp.ui.screens.HallenScreen
 import com.boulderapp.ui.screens.LogbuchScreen
 import com.boulderapp.ui.screens.StatistikScreen
 
@@ -95,6 +98,11 @@ class MainActivity : ComponentActivity() {
                                     onDone = { nav.popBackStack() }
                                 )
                             }
+                            composable("hallen") {
+                                HallenScreen(
+                                    vm = viewModel(factory = factoryOf { HallenViewModel(repo) })
+                                )
+                            }
                             composable("logbuch") {
                                 LogbuchScreen(
                                     vm = viewModel(factory = factoryOf { LogbuchViewModel(repo) }),
@@ -128,6 +136,7 @@ class MainActivity : ComponentActivity() {
 fun BottomBar(nav: NavController) {
     val items = listOf(
         "boulder" to (Icons.Filled.FitnessCenter to "Boulder"),
+        "hallen" to (Icons.Filled.Apartment to "Hallen"),
         "logbuch" to (Icons.Filled.MenuBook to "Logbuch"),
         "statistik" to (Icons.Filled.BarChart to "Statistik")
     )

@@ -3,6 +3,7 @@ package com.boulderapp.data
 import android.content.Context
 import android.graphics.Bitmap
 import android.net.Uri
+import androidx.room.withTransaction
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.withContext
@@ -20,6 +21,30 @@ class BoulderRepository(private val db: AppDatabase, private val context: Contex
         db.halleDao().byName(trimmed)?.let { return it }
         val id = db.halleDao().insert(Halle(name = trimmed))
         return Halle(id = id, name = trimmed)
+    }
+
+    fun hallenMitCount(): Flow<List<HalleMitCount>> = db.halleDao().getAllMitCount()
+
+    // Umbenennen inkl. aller Boulder dieser Halle; false wenn der Name schon vergeben ist
+    suspend fun renameHalle(id: Long, neuerName: String): Boolean {
+        val neu = neuerName.trim()
+        if (neu.isBlank()) return false
+        val kollission = db.halleDao().byName(neu)
+        if (kollission != null && kollission.id != id) return false
+        val alt = db.halleDao().byId(id)?.name ?: return false
+        if (alt == neu) return true
+        db.withTransaction {
+            db.halleDao().updateName(id, neu)
+            db.boulderDao().updateHalleName(alt, neu)
+        }
+        return true
+    }
+
+    // Löschen nur möglich, wenn keine Boulder mehr in dieser Halle liegen
+    suspend fun deleteHalleIfEmpty(h: Halle): Boolean {
+        if (db.halleDao().boulderCount(h.name) > 0) return false
+        db.halleDao().delete(h)
+        return true
     }
 
     // Boulder

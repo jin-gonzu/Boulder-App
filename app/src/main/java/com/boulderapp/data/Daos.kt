@@ -12,14 +12,30 @@ interface HalleDao {
     @Query("SELECT * FROM halle ORDER BY name ASC")
     fun getAll(): Flow<List<Halle>>
 
+    @Query(
+        "SELECT halle.*, " +
+            "(SELECT COUNT(*) FROM boulder WHERE boulder.halle = halle.name) AS boulderCount " +
+            "FROM halle ORDER BY name ASC"
+    )
+    fun getAllMitCount(): Flow<List<HalleMitCount>>
+
     @Query("SELECT * FROM halle")
     suspend fun getAllSync(): List<Halle>
 
     @Query("SELECT * FROM halle WHERE name = :name LIMIT 1")
     suspend fun byName(name: String): Halle?
 
+    @Query("SELECT * FROM halle WHERE id = :id LIMIT 1")
+    suspend fun byId(id: Long): Halle?
+
+    @Query("SELECT COUNT(*) FROM boulder WHERE halle = :name")
+    suspend fun boulderCount(name: String): Int
+
     @Insert
     suspend fun insert(h: Halle): Long
+
+    @Query("UPDATE halle SET name = :neu WHERE id = :id")
+    suspend fun updateName(id: Long, neu: String)
 
     @Delete
     suspend fun delete(h: Halle)
@@ -48,6 +64,9 @@ interface BoulderDao {
 
     @Update
     suspend fun update(b: Boulder)
+
+    @Query("UPDATE boulder SET halle = :neu WHERE halle = :alt")
+    suspend fun updateHalleName(alt: String, neu: String)
 
     @Delete
     suspend fun delete(b: Boulder)

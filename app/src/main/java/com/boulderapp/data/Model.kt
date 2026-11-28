@@ -16,6 +16,11 @@ data class Halle(
     val name: String
 )
 
+data class HalleMitCount(
+    @Embedded val halle: Halle,
+    @ColumnInfo(name = "boulderCount") val boulderCount: Int
+)
+
 @Entity(tableName = "boulder")
 data class Boulder(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,

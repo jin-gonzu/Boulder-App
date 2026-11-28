@@ -11,6 +11,7 @@ import com.boulderapp.data.Boulder
 import com.boulderapp.data.BoulderRepository
 import com.boulderapp.data.GradCount
 import com.boulderapp.data.Halle
+import com.boulderapp.data.HalleMitCount
 import com.boulderapp.data.MonatCount
 import com.boulderapp.data.TopBoulder
 import com.boulderapp.data.Totals
@@ -60,6 +61,24 @@ class AddBoulderViewModel(private val repo: BoulderRepository, private val editI
 
     suspend fun saveBitmap(bitmap: Bitmap): String = repo.saveBitmap(bitmap)
     suspend fun saveUri(uri: Uri): String? = repo.saveUri(uri)
+}
+
+class HallenViewModel(private val repo: BoulderRepository) : ViewModel() {
+
+    val hallen: StateFlow<List<HalleMitCount>> = repo.hallenMitCount()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    fun add(name: String, onAdded: (String) -> Unit) = viewModelScope.launch {
+        onAdded(repo.addHalle(name).name)
+    }
+
+    fun rename(id: Long, neuerName: String, onResult: (Boolean) -> Unit) = viewModelScope.launch {
+        onResult(repo.renameHalle(id, neuerName))
+    }
+
+    fun delete(h: Halle, onResult: (Boolean) -> Unit) = viewModelScope.launch {
+        onResult(repo.deleteHalleIfEmpty(h))
+    }
 }
 
 class BoulderDetailViewModel(private val repo: BoulderRepository, val boulderId: Long) : ViewModel() {
