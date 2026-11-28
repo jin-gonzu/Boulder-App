@@ -21,6 +21,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -34,10 +35,14 @@ fun <T : ViewModel> factoryOf(creator: () -> T): ViewModelProvider.Factory =
 class BoulderListViewModel(private val repo: BoulderRepository) : ViewModel() {
     private val _query = MutableStateFlow("")
     val query: StateFlow<String> = _query.asStateFlow()
+    private val _nurAktive = MutableStateFlow(true)
+    val nurAktive: StateFlow<Boolean> = _nurAktive.asStateFlow()
     val boulder: StateFlow<List<Boulder>> = _query
-        .flatMapLatest { q -> if (q.isBlank()) repo.allBoulder() else repo.searchBoulder(q) }
+        .combine(_nurAktive) { q, na -> q to na }
+        .flatMapLatest { (q, na) -> if (q.isBlank()) repo.allBoulder(na) else repo.searchBoulder(q, na) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
     fun onQuery(q: String) { _query.value = q }
+    fun onNurAktive(na: Boolean) { _nurAktive.value = na }
 }
 
 class AddBoulderViewModel(private val repo: BoulderRepository, private val editId: Long?) : ViewModel() {
@@ -120,6 +125,11 @@ class BoulderDetailViewModel(private val repo: BoulderRepository, val boulderId:
         onDone()
     }
 
+    fun deaktivieren(b: Boulder, onDone: () -> Unit) = viewModelScope.launch {
+        repo.deaktivieren(b)
+        onDone()
+    }
+
     fun deleteBegehung(b: Begehung) = viewModelScope.launch { repo.deleteBegehung(b) }
     fun updateBegehung(b: Begehung) = viewModelScope.launch { repo.updateBegehung(b) }
 }
@@ -138,7 +148,8 @@ class AddBegehungViewModel(private val repo: BoulderRepository, val boulderId: L
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
 
     fun save(b: Begehung, onDone: () -> Unit) = viewModelScope.launch {
-        repo.insertBegehung(b)
+        // Begehungen auf inaktive Boulder sind nicht möglich
+        if (boulder.value?.aktiv != false) repo.insertBegehung(b)
         onDone()
     }
 }

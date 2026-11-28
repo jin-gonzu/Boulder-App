@@ -47,11 +47,19 @@ class BoulderApplication : Application() {
                 db.execSQL("ALTER TABLE boulder ADD COLUMN gradBewertung TEXT")
             }
         }
+
+        // "Nicht aktiv" für Boulder, die es nach dem Neu-Schrauben der Wand nicht
+        // mehr gibt; bestehende Boulder bleiben aktiv (DEFAULT 1).
+        val MIGRATION_4_5 = object : Migration(4, 5) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE boulder ADD COLUMN aktiv INTEGER NOT NULL DEFAULT 1")
+            }
+        }
     }
 
     val database by lazy {
         Room.databaseBuilder(this, AppDatabase::class.java, "boulder.db")
-            .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
+            .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
             .build()
     }
     val repository by lazy { BoulderRepository(database, applicationContext) }

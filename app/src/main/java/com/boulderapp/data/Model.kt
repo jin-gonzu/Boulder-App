@@ -72,6 +72,7 @@ data class Boulder(
     val tags: String = "",
     val fotoPfad: String? = null,
     val kommentar: String = "",
+    val aktiv: Boolean = true,
     val erstelltAm: Long = System.currentTimeMillis()
 )
 

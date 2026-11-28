@@ -49,8 +49,8 @@ interface HalleDao {
 
 @Dao
 interface BoulderDao {
-    @Query("SELECT * FROM boulder ORDER BY erstelltAm DESC")
-    fun getAll(): Flow<List<Boulder>>
+    @Query("SELECT * FROM boulder WHERE (:nurAktive = 0 OR aktiv = 1) ORDER BY erstelltAm DESC")
+    fun getAll(nurAktive: Boolean): Flow<List<Boulder>>
 
     @Query("SELECT * FROM boulder")
     suspend fun getAllSync(): List<Boulder>
@@ -59,12 +59,13 @@ interface BoulderDao {
     fun getById(id: Long): Flow<Boulder?>
 
     @Query(
-        "SELECT * FROM boulder WHERE name LIKE '%' || :q || '%' OR halle LIKE '%' || :q || '%' " +
+        "SELECT * FROM boulder WHERE (:nurAktive = 0 OR aktiv = 1) AND (" +
+            "name LIKE '%' || :q || '%' OR halle LIKE '%' || :q || '%' " +
             "OR sektor LIKE '%' || :q || '%' OR grad LIKE '%' || :q || '%' OR farbe LIKE '%' || :q || '%' " +
-            "OR tags LIKE '%' || :q || '%' " +
+            "OR tags LIKE '%' || :q || '%') " +
             "ORDER BY erstelltAm DESC"
     )
-    fun search(q: String): Flow<List<Boulder>>
+    fun search(q: String, nurAktive: Boolean): Flow<List<Boulder>>
 
     @Insert
     suspend fun insert(b: Boulder): Long
@@ -86,7 +87,7 @@ interface BegehungDao {
             "boulder.sektor AS b_sektor, boulder.farbe AS b_farbe, boulder.grad AS b_grad, " +
             "boulder.gradBewertung AS b_gradBewertung, " +
             "boulder.tags AS b_tags, boulder.fotoPfad AS b_fotoPfad, boulder.kommentar AS b_kommentar, " +
-            "boulder.erstelltAm AS b_erstelltAm FROM begehung " +
+            "boulder.aktiv AS b_aktiv, boulder.erstelltAm AS b_erstelltAm FROM begehung " +
             "INNER JOIN boulder ON begehung.boulderId = boulder.id ORDER BY begehung.datum DESC"
     )
     fun getAllWithBoulder(): Flow<List<BegehungMitBoulder>>

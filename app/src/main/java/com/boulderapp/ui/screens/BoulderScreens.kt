@@ -24,6 +24,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Archive
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Delete
@@ -43,6 +44,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
@@ -55,6 +57,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextAlign
@@ -79,6 +82,7 @@ fun BoulderListScreen(
 ) {
     val boulder by vm.boulder.collectAsState()
     val query by vm.query.collectAsState()
+    val nurAktive by vm.nurAktive.collectAsState()
 
     Scaffold(
         topBar = { TopAppBar(title = { Text("Boulder") }) },
@@ -97,6 +101,20 @@ fun BoulderListScreen(
                 leadingIcon = { Icon(Icons.Filled.Search, null) },
                 singleLine = true
             )
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    "Inaktive anzeigen",
+                    Modifier.weight(1f),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.secondary
+                )
+                Switch(checked = !nurAktive, onCheckedChange = { vm.onNurAktive(!it) })
+            }
             if (boulder.isEmpty()) {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     Text(
@@ -112,7 +130,7 @@ fun BoulderListScreen(
             } else {
                 LazyColumn(contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)) {
                     items(boulder, key = { it.id }) { b ->
-                        BoulderCard(b = b, onClick = { onOpen(b.id) })
+                        BoulderCard(b = b, aktiv = b.aktiv, onClick = { onOpen(b.id) })
                         Spacer(Modifier.height(8.dp))
                     }
                 }
@@ -122,10 +140,11 @@ fun BoulderListScreen(
 }
 
 @Composable
-fun BoulderCard(b: Boulder, onClick: () -> Unit) {
+fun BoulderCard(b: Boulder, aktiv: Boolean = true, onClick: () -> Unit) {
     Card(Modifier
         .fillMaxWidth()
-        .clickable(onClick = onClick)) {
+        .clickable(onClick = onClick)
+        .alpha(if (aktiv) 1f else 0.55f)) {
         Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
             if (b.fotoPfad != null) {
                 AsyncImage(
@@ -163,6 +182,10 @@ fun BoulderCard(b: Boulder, onClick: () -> Unit) {
                     style = MaterialTheme.typography.titleMedium,
                     color = MaterialTheme.colorScheme.primary
                 )
+                if (!aktiv) {
+                    Spacer(Modifier.width(6.dp))
+                    AssistChip(onClick = {}, label = { Text("inaktiv") })
+                }
             }
         }
     }
@@ -525,6 +548,7 @@ fun BoulderDetailScreen(
     val begehungen by vm.begehungen.collectAsState()
     val b = boulder ?: return
     var boulderLoeschen by remember { mutableStateOf(false) }
+    var inaktivMarkieren by remember { mutableStateOf(false) }
     var begehungLoeschen by remember { mutableStateOf<Begehung?>(null) }
     var begehungEdit by remember { mutableStateOf<Begehung?>(null) }
 
@@ -536,14 +560,22 @@ fun BoulderDetailScreen(
                     IconButton(onClick = onBack) { Icon(Icons.Filled.ArrowBack, "Zurück") }
                 },
                 actions = {
-                    IconButton(onClick = { onEdit(b.id) }) { Icon(Icons.Filled.Edit, "Bearbeiten") }
-                    IconButton(onClick = { boulderLoeschen = true }) { Icon(Icons.Filled.Delete, "Löschen") }
+                    // Inaktive Boulder sind schreibgeschützt: kein Bearbeiten/Löschen mehr
+                    if (b.aktiv) {
+                        IconButton(onClick = { onEdit(b.id) }) { Icon(Icons.Filled.Edit, "Bearbeiten") }
+                        IconButton(onClick = { inaktivMarkieren = true }) {
+                            Icon(Icons.Filled.Archive, "Als nicht aktiv markieren")
+                        }
+                        IconButton(onClick = { boulderLoeschen = true }) { Icon(Icons.Filled.Delete, "Löschen") }
+                    }
                 }
             )
         },
         floatingActionButton = {
-            FloatingActionButton(onClick = { onLog(b.id) }) {
-                Icon(Icons.Filled.Add, "Begehung loggen")
+            if (b.aktiv) {
+                FloatingActionButton(onClick = { onLog(b.id) }) {
+                    Icon(Icons.Filled.Add, "Begehung loggen")
+                }
             }
         }
     ) { padding ->
@@ -589,6 +621,10 @@ fun BoulderDetailScreen(
                             label = { Text("Setter-Grad: ${b.gradBewertung.label}") }
                         )
                     }
+                    if (!b.aktiv) {
+                        Spacer(Modifier.width(8.dp))
+                        AssistChip(onClick = {}, label = { Text("Nicht aktiv") })
+                    }
                 }
                 Text("${b.halle} · ${b.sektor}", style = MaterialTheme.typography.bodySmall)
             }
@@ -625,18 +661,20 @@ fun BoulderDetailScreen(
                             "${g.versuche} ${if (g.versuche == 1) "Versuch" else "Versuche"}",
                             style = MaterialTheme.typography.bodySmall
                         )
-                        Spacer(Modifier.width(4.dp))
-                        IconButton(
-                            onClick = { begehungEdit = g },
-                            modifier = Modifier.size(32.dp)
-                        ) {
-                            Icon(Icons.Filled.Edit, "Begehung bearbeiten", Modifier.size(18.dp))
-                        }
-                        IconButton(
-                            onClick = { begehungLoeschen = g },
-                            modifier = Modifier.size(32.dp)
-                        ) {
-                            Icon(Icons.Filled.Delete, "Begehung löschen", Modifier.size(18.dp))
+                        if (b.aktiv) {
+                            Spacer(Modifier.width(4.dp))
+                            IconButton(
+                                onClick = { begehungEdit = g },
+                                modifier = Modifier.size(32.dp)
+                            ) {
+                                Icon(Icons.Filled.Edit, "Begehung bearbeiten", Modifier.size(18.dp))
+                            }
+                            IconButton(
+                                onClick = { begehungLoeschen = g },
+                                modifier = Modifier.size(32.dp)
+                            ) {
+                                Icon(Icons.Filled.Delete, "Begehung löschen", Modifier.size(18.dp))
+                            }
                         }
                     }
                 }
@@ -650,6 +688,15 @@ fun BoulderDetailScreen(
             text = "„${b.name}“ wird inklusive aller Begehungen und des Fotos endgültig gelöscht.",
             onConfirm = { vm.delete(b, onBack) },
             onDismiss = { boulderLoeschen = false }
+        )
+    }
+    if (inaktivMarkieren) {
+        ConfirmLoeschenDialog(
+            titel = "Als nicht aktiv markieren?",
+            text = "„${b.name}“ wird archiviert (z. B. Wand neu geschraubt) und kann danach nicht mehr bearbeitet, geloggt oder gelöscht werden.",
+            confirmText = "Markieren",
+            onConfirm = { vm.deaktivieren(b) { inaktivMarkieren = false } },
+            onDismiss = { inaktivMarkieren = false }
         )
     }
     begehungLoeschen?.let { g ->

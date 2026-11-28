@@ -55,6 +55,7 @@ fun datumTagWechseln(alt: Long, neuerTagMillis: Long): Long {
 fun ConfirmLoeschenDialog(
     titel: String,
     text: String,
+    confirmText: String = "Löschen",
     onConfirm: () -> Unit,
     onDismiss: () -> Unit
 ) {
@@ -63,7 +64,7 @@ fun ConfirmLoeschenDialog(
         title = { Text(titel) },
         text = { Text(text) },
         confirmButton = {
-            TextButton(onClick = onConfirm) { Text("Löschen") }
+            TextButton(onClick = onConfirm) { Text(confirmText) }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) { Text("Abbrechen") }

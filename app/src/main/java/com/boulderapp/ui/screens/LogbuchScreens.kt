@@ -113,6 +113,9 @@ fun LogbuchScreen(vm: LogbuchViewModel, onOpenBoulder: (Long) -> Unit) {
                             }
                             Column(horizontalAlignment = Alignment.End) {
                                 AssistChip(onClick = {}, label = { Text(e.begehung.typ.label) })
+                                if (!e.boulder.aktiv) {
+                                    AssistChip(onClick = {}, label = { Text("Boulder inaktiv") })
+                                }
                                 Text(
                                     "${e.begehung.versuche} Vers.",
                                     style = MaterialTheme.typography.bodySmall

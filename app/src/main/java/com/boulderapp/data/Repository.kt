@@ -58,14 +58,25 @@ class BoulderRepository(private val db: AppDatabase, private val context: Contex
     }
 
     // Boulder
-    fun allBoulder(): Flow<List<Boulder>> = db.boulderDao().getAll()
-    fun searchBoulder(q: String): Flow<List<Boulder>> = db.boulderDao().search(q)
+    fun allBoulder(nurAktive: Boolean = true): Flow<List<Boulder>> = db.boulderDao().getAll(nurAktive)
+    fun searchBoulder(q: String, nurAktive: Boolean = true): Flow<List<Boulder>> = db.boulderDao().search(q, nurAktive)
     fun boulderById(id: Long): Flow<Boulder?> = db.boulderDao().getById(id)
     suspend fun insertBoulder(b: Boulder) = db.boulderDao().insert(b)
-    suspend fun updateBoulder(b: Boulder) = db.boulderDao().update(b)
+
+    // Inaktive Boulder sind schreibgeschützt — Updates werden ignoriert
+    suspend fun updateBoulder(b: Boulder) {
+        if (b.aktiv) db.boulderDao().update(b)
+    }
+
     suspend fun deleteBoulder(b: Boulder) {
+        if (!b.aktiv) return
         b.fotoPfad?.let { File(it).delete() }
         db.boulderDao().delete(b)
+    }
+
+    // Endgültig archivieren (z. B. Wand neu geschraubt) — danach nicht mehr änderbar
+    suspend fun deaktivieren(b: Boulder) {
+        if (b.aktiv) db.boulderDao().update(b.copy(aktiv = false))
     }
 
     // Begehungen
@@ -146,7 +157,7 @@ class BoulderRepository(private val db: AppDatabase, private val context: Contex
                     .put("sektor", b.sektor).put("farbe", b.farbe).put("grad", b.grad)
                     .put("gradBewertung", b.gradBewertung?.name ?: JSONObject.NULL)
                     .put("tags", b.tags).put("fotoPfad", b.fotoPfad ?: JSONObject.NULL)
-                    .put("kommentar", b.kommentar).put("erstelltAm", b.erstelltAm)
+                    .put("kommentar", b.kommentar).put("aktiv", b.aktiv).put("erstelltAm", b.erstelltAm)
             )
         }
         val gArr = JSONArray()
