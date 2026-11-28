@@ -85,7 +85,8 @@ class MainActivity : ComponentActivity() {
                             composable("addBoulder") {
                                 AddBoulderScreen(
                                     vm = viewModel(factory = factoryOf { AddBoulderViewModel(repo, null) }),
-                                    onDone = { nav.popBackStack() }
+                                    onDone = { nav.popBackStack() },
+                                    onBack = { nav.popBackStack() }
                                 )
                             }
                             composable(
@@ -95,7 +96,8 @@ class MainActivity : ComponentActivity() {
                                 val id = back.arguments!!.getLong("id")
                                 AddBoulderScreen(
                                     vm = viewModel(factory = factoryOf { AddBoulderViewModel(repo, id) }),
-                                    onDone = { nav.popBackStack() }
+                                    onDone = { nav.popBackStack() },
+                                    onBack = { nav.popBackStack() }
                                 )
                             }
                             composable("hallen") {
@@ -116,7 +118,8 @@ class MainActivity : ComponentActivity() {
                                 val id = back.arguments!!.getLong("boulderId")
                                 AddBegehungScreen(
                                     vm = viewModel(factory = factoryOf { AddBegehungViewModel(repo, id) }),
-                                    onDone = { nav.popBackStack() }
+                                    onDone = { nav.popBackStack() },
+                                    onBack = { nav.popBackStack() }
                                 )
                             }
                             composable("statistik") {
@@ -145,7 +148,8 @@ fun BottomBar(nav: NavController) {
         items.forEach { (route, pair) ->
             val (icon, label) = pair
             NavigationBarItem(
-                selected = current?.destination?.route == route,
+                // Präfix-Match, damit Detail-Screens (z. B. "boulder/{id}") den Tab markiert lassen
+                selected = current?.destination?.route?.startsWith(route) == true,
                 onClick = {
                     nav.navigate(route) {
                         popUpTo(nav.graph.startDestinationId) { saveState = true }
