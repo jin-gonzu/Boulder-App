@@ -166,8 +166,7 @@ fun AddBoulderScreen(vm: AddBoulderViewModel, onDone: () -> Unit) {
     var name by remember { mutableStateOf("") }
     var halle by remember { mutableStateOf("") }
     var halleMenuOpen by remember { mutableStateOf(false) }
-    var neueHalle by remember { mutableStateOf("") }
-    var neueHalleOffen by remember { mutableStateOf(false) }
+    var neueHalleDialogOffen by remember { mutableStateOf(false) }
     var sektor by remember { mutableStateOf("") }
     var farbe by remember { mutableStateOf(FARBEN.first()) }
     var grad by remember { mutableStateOf("") }
@@ -257,7 +256,7 @@ fun AddBoulderScreen(vm: AddBoulderViewModel, onDone: () -> Unit) {
                                 onClick = {
                                     halle = n
                                     vm.onHalleGeaendert(n)
-                                    neueHalleOffen = false
+                                    neueHalleDialogOffen = false
                                     halleMenuOpen = false
                                 },
                                 leadingIcon = if (halle == n) {
@@ -268,35 +267,11 @@ fun AddBoulderScreen(vm: AddBoulderViewModel, onDone: () -> Unit) {
                         DropdownMenuItem(
                             text = { Text("＋ Neue Halle hinzufügen") },
                             onClick = {
-                                neueHalleOffen = true
+                                neueHalleDialogOffen = true
                                 halleMenuOpen = false
                             },
                             leadingIcon = { Icon(Icons.Filled.Add, null) }
                         )
-                    }
-                }
-                if (neueHalleOffen) {
-                    Spacer(Modifier.height(8.dp))
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        OutlinedTextField(
-                            value = neueHalle,
-                            onValueChange = { neueHalle = it },
-                            label = { Text("Name der neuen Halle") },
-                            singleLine = true,
-                            modifier = Modifier.weight(1f)
-                        )
-                        Spacer(Modifier.width(8.dp))
-                        IconButton(
-                            onClick = {
-                                vm.addHalle(neueHalle) { neuerName ->
-                                    halle = neuerName
-                                    vm.onHalleGeaendert(neuerName)
-                                    neueHalle = ""
-                                    neueHalleOffen = false
-                                }
-                            },
-                            enabled = neueHalle.isNotBlank()
-                        ) { Icon(Icons.Filled.Check, "Halle anlegen und übernehmen") }
                     }
                 }
             }
@@ -333,46 +308,70 @@ fun AddBoulderScreen(vm: AddBoulderViewModel, onDone: () -> Unit) {
                 val stufen = remember(gewaehlteHalle?.stufenJson) {
                     stufenAusJson(gewaehlteHalle?.stufenJson)
                 }
-                OutlinedTextField(
-                    grad, { grad = it }, Modifier.fillMaxWidth(),
-                    label = {
-                        Text(
-                            if (system == GradSystem.EIGENES) "Stufe (System der Halle)"
-                            else "Schwierigkeit (z. B. 7A+)"
-                        )
-                    }, singleLine = true
-                )
-                Spacer(Modifier.height(4.dp))
-                when {
-                    system == GradSystem.EIGENES && stufen.isNotEmpty() -> {
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            stufen.forEach { s ->
-                                AssistChip(
-                                    onClick = { grad = s.name },
-                                    label = {
-                                        Text(
-                                            if (s.beschreibung.isBlank()) s.name
-                                            else "${s.name} · ${s.beschreibung}"
-                                        )
-                                    }
-                                )
-                            }
+                val optionen: List<Pair<String, String>> = when {
+                    system == GradSystem.EIGENES ->
+                        stufen.map { it.name to it.beschreibung }
+                    else -> GRAD_VORSCHLAEGE.map { it to "" }
+                }
+                var gradMenuOpen by remember { mutableStateOf(false) }
+                ExposedDropdownMenuBox(
+                    expanded = gradMenuOpen,
+                    onExpandedChange = { gradMenuOpen = it }
+                ) {
+                    OutlinedTextField(
+                        value = grad,
+                        onValueChange = {},
+                        readOnly = true,
+                        label = {
+                            Text(
+                                if (system == GradSystem.EIGENES) "Stufe (System der Halle)"
+                                else "Schwierigkeit"
+                            )
+                        },
+                        placeholder = { Text("Auswählen …") },
+                        trailingIcon = {
+                            ExposedDropdownMenuDefaults.TrailingIcon(expanded = gradMenuOpen)
+                        },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .menuAnchor()
+                    )
+                    ExposedDropdownMenu(
+                        expanded = gradMenuOpen,
+                        onDismissRequest = { gradMenuOpen = false }
+                    ) {
+                        if (optionen.isEmpty()) {
+                            DropdownMenuItem(
+                                text = { Text("Keine Stufen definiert") },
+                                onClick = { }
+                            )
+                        }
+                        optionen.forEach { (name, beschreibung) ->
+                            DropdownMenuItem(
+                                text = {
+                                    Text(
+                                        if (beschreibung.isBlank()) name
+                                        else "$name · $beschreibung"
+                                    )
+                                },
+                                onClick = {
+                                    grad = name
+                                    gradMenuOpen = false
+                                },
+                                leadingIcon = if (grad == name) {
+                                    { Icon(Icons.Filled.Check, null) }
+                                } else null
+                            )
                         }
                     }
-                    system == GradSystem.EIGENES -> {
-                        Text(
-                            "Diese Halle hat ein eigenes System ohne Stufen — Freitext möglich.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.secondary
-                        )
-                    }
-                    else -> {
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            GRAD_VORSCHLAEGE.forEach { g ->
-                                AssistChip(onClick = { grad = g }, label = { Text(g) })
-                            }
-                        }
-                    }
+                }
+                if (system == GradSystem.EIGENES && stufen.isEmpty()) {
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        "Diese Halle hat ein eigenes System ohne Stufen — bitte lege unter Hallen Stufen an.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.secondary
+                    )
                 }
             }
             item {
@@ -438,6 +437,26 @@ fun AddBoulderScreen(vm: AddBoulderViewModel, onDone: () -> Unit) {
                 ) { Text("Speichern") }
             }
         }
+    }
+
+    if (neueHalleDialogOffen) {
+        HalleDialog(
+            titel = "Neue Halle",
+            initialName = "",
+            initialSystem = GradSystem.EUROPAEISCH,
+            initialStufenJson = "[]",
+            loeschenSichtbar = false,
+            onDismiss = { neueHalleDialogOffen = false },
+            onSave = { name, system, stufen, onResult ->
+                vm.addHalleMitSystem(name, system, stufen) { neuerName ->
+                    halle = neuerName
+                    vm.onHalleGeaendert(neuerName)
+                    neueHalleDialogOffen = false
+                    onResult(true)
+                }
+            },
+            onDelete = {}
+        )
     }
 }
 

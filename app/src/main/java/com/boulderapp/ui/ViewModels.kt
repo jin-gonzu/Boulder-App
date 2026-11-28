@@ -60,8 +60,13 @@ class AddBoulderViewModel(private val repo: BoulderRepository, private val editI
 
     fun onHalleGeaendert(name: String) { _halleName.value = name }
 
-    fun addHalle(name: String, onAdded: (String) -> Unit) = viewModelScope.launch {
-        val h = repo.addHalle(name)
+    fun addHalleMitSystem(
+        name: String,
+        system: GradSystem,
+        stufen: List<GradStufe>,
+        onAdded: (String) -> Unit
+    ) = viewModelScope.launch {
+        val h = repo.addHalleMitSystem(name, system, stufen)
         onAdded(h.name)
     }
 

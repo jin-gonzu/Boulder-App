@@ -169,7 +169,7 @@ fun HallenScreen(vm: HallenViewModel) {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun HalleDialog(
+fun HalleDialog(
     titel: String,
     initialName: String,
     initialSystem: GradSystem,
