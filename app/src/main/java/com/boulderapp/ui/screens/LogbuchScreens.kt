@@ -13,9 +13,13 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.Share
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -27,6 +31,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -119,14 +124,21 @@ fun LogbuchScreen(vm: LogbuchViewModel, onOpenBoulder: (Long) -> Unit) {
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
-fun AddBegehungScreen(vm: AddBegehungViewModel, onDone: () -> Unit) {
+fun AddBegehungScreen(vm: AddBegehungViewModel, onDone: () -> Unit, onBack: () -> Unit) {
     val boulder by vm.boulder.collectAsState()
     var typ by remember { mutableStateOf(BegehungsTyp.TOP) }
     var versuche by remember { mutableStateOf("1") }
     var notiz by remember { mutableStateOf("") }
 
     Scaffold(
-        topBar = { TopAppBar(title = { Text("Begehung loggen") }) }
+        topBar = {
+            TopAppBar(
+                title = { Text("Begehung loggen") },
+                navigationIcon = {
+                    IconButton(onClick = onBack) { Icon(Icons.Filled.ArrowBack, "Zurück") }
+                }
+            )
+        }
     ) { padding ->
         Column(
             Modifier
@@ -178,4 +190,70 @@ fun AddBegehungScreen(vm: AddBegehungViewModel, onDone: () -> Unit) {
             ) { Text("Speichern") }
         }
     }
+}
+
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@Composable
+fun BegehungBearbeitenDialog(
+    begehung: Begehung,
+    onSave: (Begehung) -> Unit,
+    onDismiss: () -> Unit
+) {
+    var typ by remember(begehung.id) { mutableStateOf(begehung.typ) }
+    var versuche by remember(begehung.id) { mutableStateOf(begehung.versuche.toString()) }
+    var notiz by remember(begehung.id) { mutableStateOf(begehung.notiz) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Begehung bearbeiten") },
+        text = {
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Text("Typ", style = MaterialTheme.typography.labelLarge)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    BegehungsTyp.entries.forEach { t ->
+                        FilterChip(
+                            selected = typ == t,
+                            onClick = { typ = t },
+                            label = { Text(t.name) }
+                        )
+                    }
+                }
+                OutlinedTextField(
+                    value = versuche,
+                    onValueChange = { versuche = it.filter { c -> c.isDigit() } },
+                    label = { Text("Versuche") },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                OutlinedTextField(
+                    notiz, { notiz = it },
+                    label = { Text("Notiz (optional)") },
+                    minLines = 3,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = {
+                    onSave(
+                        begehung.copy(
+                            typ = typ,
+                            versuche = versuche.toIntOrNull()?.takeIf { it > 0 } ?: 1,
+                            notiz = notiz.trim()
+                        )
+                    )
+                }
+            ) { Text("Speichern") }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("Abbrechen") }
+        }
+    )
 }

@@ -57,8 +57,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
+import com.boulderapp.data.Begehung
 import com.boulderapp.data.Boulder
 import com.boulderapp.data.GradBewertung
 import com.boulderapp.data.GradSystem
@@ -98,7 +100,12 @@ fun BoulderListScreen(
             if (boulder.isEmpty()) {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     Text(
-                        "Noch keine Boulder angelegt.\nTippe auf + um eine Route einzutragen.",
+                        if (query.isBlank()) {
+                            "Noch keine Boulder angelegt.\nTippe auf + um eine Route einzutragen."
+                        } else {
+                            "Keine Treffer für „$query“."
+                        },
+                        textAlign = TextAlign.Center,
                         color = MaterialTheme.colorScheme.secondary
                     )
                 }
@@ -163,7 +170,7 @@ fun BoulderCard(b: Boulder, onClick: () -> Unit) {
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
-fun AddBoulderScreen(vm: AddBoulderViewModel, onDone: () -> Unit) {
+fun AddBoulderScreen(vm: AddBoulderViewModel, onDone: () -> Unit, onBack: () -> Unit) {
     var name by remember { mutableStateOf("") }
     var halle by remember { mutableStateOf("") }
     var halleMenuOpen by remember { mutableStateOf(false) }
@@ -213,7 +220,12 @@ fun AddBoulderScreen(vm: AddBoulderViewModel, onDone: () -> Unit) {
 
     Scaffold(
         topBar = {
-            TopAppBar(title = { Text(if (editId == null) "Neuer Boulder" else "Boulder bearbeiten") })
+            TopAppBar(
+                title = { Text(if (editId == null) "Neuer Boulder" else "Boulder bearbeiten") },
+                navigationIcon = {
+                    IconButton(onClick = onBack) { Icon(Icons.Filled.ArrowBack, "Zurück") }
+                }
+            )
         }
     ) { padding ->
         LazyColumn(
@@ -259,6 +271,8 @@ fun AddBoulderScreen(vm: AddBoulderViewModel, onDone: () -> Unit) {
                                 onClick = {
                                     halle = n
                                     vm.onHalleGeaendert(n)
+                                    // Grad aus dem ggf. anderen System der neuen Halle nicht übernehmen
+                                    grad = ""
                                     neueHalleDialogOffen = false
                                     halleMenuOpen = false
                                 },
@@ -471,6 +485,7 @@ fun AddBoulderScreen(vm: AddBoulderViewModel, onDone: () -> Unit) {
                 vm.addHalleMitSystem(name, system, stufen) { neuerName ->
                     halle = neuerName
                     vm.onHalleGeaendert(neuerName)
+                    grad = ""
                     neueHalleDialogOffen = false
                     onResult(true)
                 }
@@ -491,6 +506,9 @@ fun BoulderDetailScreen(
     val boulder by vm.boulder.collectAsState()
     val begehungen by vm.begehungen.collectAsState()
     val b = boulder ?: return
+    var boulderLoeschen by remember { mutableStateOf(false) }
+    var begehungLoeschen by remember { mutableStateOf<Begehung?>(null) }
+    var begehungEdit by remember { mutableStateOf<Begehung?>(null) }
 
     Scaffold(
         topBar = {
@@ -501,7 +519,7 @@ fun BoulderDetailScreen(
                 },
                 actions = {
                     IconButton(onClick = { onEdit(b.id) }) { Icon(Icons.Filled.Edit, "Bearbeiten") }
-                    IconButton(onClick = { vm.delete(b, onBack) }) { Icon(Icons.Filled.Delete, "Löschen") }
+                    IconButton(onClick = { boulderLoeschen = true }) { Icon(Icons.Filled.Delete, "Löschen") }
                 }
             )
         },
@@ -589,9 +607,52 @@ fun BoulderDetailScreen(
                             "${g.versuche} ${if (g.versuche == 1) "Versuch" else "Versuche"}",
                             style = MaterialTheme.typography.bodySmall
                         )
+                        Spacer(Modifier.width(4.dp))
+                        IconButton(
+                            onClick = { begehungEdit = g },
+                            modifier = Modifier.size(32.dp)
+                        ) {
+                            Icon(Icons.Filled.Edit, "Begehung bearbeiten", Modifier.size(18.dp))
+                        }
+                        IconButton(
+                            onClick = { begehungLoeschen = g },
+                            modifier = Modifier.size(32.dp)
+                        ) {
+                            Icon(Icons.Filled.Delete, "Begehung löschen", Modifier.size(18.dp))
+                        }
                     }
                 }
             }
         }
+    }
+
+    if (boulderLoeschen) {
+        ConfirmLoeschenDialog(
+            titel = "Boulder löschen?",
+            text = "„${b.name}“ wird inklusive aller Begehungen und des Fotos endgültig gelöscht.",
+            onConfirm = { vm.delete(b, onBack) },
+            onDismiss = { boulderLoeschen = false }
+        )
+    }
+    begehungLoeschen?.let { g ->
+        ConfirmLoeschenDialog(
+            titel = "Begehung löschen?",
+            text = "Eintrag vom ${formatDatum(g.datum)} wird endgültig gelöscht.",
+            onConfirm = {
+                vm.deleteBegehung(g)
+                begehungLoeschen = null
+            },
+            onDismiss = { begehungLoeschen = null }
+        )
+    }
+    begehungEdit?.let { g ->
+        BegehungBearbeitenDialog(
+            begehung = g,
+            onSave = { aktualisiert ->
+                vm.updateBegehung(aktualisiert)
+                begehungEdit = null
+            },
+            onDismiss = { begehungEdit = null }
+        )
     }
 }

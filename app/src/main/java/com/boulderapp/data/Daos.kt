@@ -99,6 +99,9 @@ interface BegehungDao {
     @Insert
     suspend fun insert(b: Begehung): Long
 
+    @Update
+    suspend fun update(b: Begehung)
+
     @Delete
     suspend fun delete(b: Begehung)
 

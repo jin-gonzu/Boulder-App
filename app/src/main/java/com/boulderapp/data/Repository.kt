@@ -71,6 +71,7 @@ class BoulderRepository(private val db: AppDatabase, private val context: Contex
     fun begehungenWithBoulder() = db.begehungDao().getAllWithBoulder()
     fun begehungenForBoulder(id: Long) = db.begehungDao().getForBoulder(id)
     suspend fun insertBegehung(b: Begehung) = db.begehungDao().insert(b)
+    suspend fun updateBegehung(b: Begehung) = db.begehungDao().update(b)
     suspend fun deleteBegehung(b: Begehung) = db.begehungDao().delete(b)
 
     // Statistik

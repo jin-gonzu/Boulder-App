@@ -118,6 +118,7 @@ class BoulderDetailViewModel(private val repo: BoulderRepository, val boulderId:
     }
 
     fun deleteBegehung(b: Begehung) = viewModelScope.launch { repo.deleteBegehung(b) }
+    fun updateBegehung(b: Begehung) = viewModelScope.launch { repo.updateBegehung(b) }
 }
 
 class LogbuchViewModel(private val repo: BoulderRepository) : ViewModel() {
