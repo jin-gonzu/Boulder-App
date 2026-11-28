@@ -93,7 +93,7 @@ fun BoulderListScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp, vertical = 8.dp),
-                placeholder = { Text("Suche: Name, Halle, Grad …") },
+                placeholder = { Text("Suche: Name, Halle, Grad, Tags …") },
                 leadingIcon = { Icon(Icons.Filled.Search, null) },
                 singleLine = true
             )
@@ -210,12 +210,22 @@ fun AddBoulderScreen(vm: AddBoulderViewModel, onDone: () -> Unit, onBack: () -> 
     val cameraLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.TakePicturePreview()
     ) { bmp ->
-        if (bmp != null) scope.launch { fotoPfad = vm.saveBitmap(bmp) }
+        if (bmp != null) scope.launch {
+            val alt = fotoPfad
+            fotoPfad = vm.saveBitmap(bmp)
+            vm.fotoLoeschen(alt)
+        }
     }
     val galleryLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.GetContent()
     ) { uri ->
-        if (uri != null) scope.launch { fotoPfad = vm.saveUri(uri) }
+        if (uri != null) scope.launch {
+            vm.saveUri(uri)?.let { neu ->
+                val alt = fotoPfad
+                fotoPfad = neu
+                vm.fotoLoeschen(alt)
+            }
+        }
     }
 
     Scaffold(
@@ -228,12 +238,15 @@ fun AddBoulderScreen(vm: AddBoulderViewModel, onDone: () -> Unit, onBack: () -> 
             )
         }
     ) { padding ->
-        LazyColumn(
+        Column(
             Modifier
                 .padding(padding)
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+                .padding(16.dp)
         ) {
+            LazyColumn(
+                Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
             item {
                 ExposedDropdownMenuBox(
                     expanded = halleMenuOpen,
@@ -427,7 +440,12 @@ fun AddBoulderScreen(vm: AddBoulderViewModel, onDone: () -> Unit, onBack: () -> 
                     OutlinedButton(onClick = { cameraLauncher.launch(null) }) { Text("Kamera") }
                     OutlinedButton(onClick = { galleryLauncher.launch("image/*") }) { Text("Galerie") }
                     if (fotoPfad != null) {
-                        OutlinedButton(onClick = { fotoPfad = null }) { Text("Entfernen") }
+                        OutlinedButton(onClick = {
+                            scope.launch {
+                                vm.fotoLoeschen(fotoPfad)
+                                fotoPfad = null
+                            }
+                        }) { Text("Entfernen") }
                     }
                 }
                 if (fotoPfad != null) {
@@ -449,27 +467,27 @@ fun AddBoulderScreen(vm: AddBoulderViewModel, onDone: () -> Unit, onBack: () -> 
                     label = { Text("Kommentar / Beta") }, minLines = 3
                 )
             }
-            item {
-                androidx.compose.material3.Button(
-                    onClick = {
-                        val b = Boulder(
-                            id = editId ?: 0,
-                            name = name.trim(),
-                            halle = halle.trim(),
-                            sektor = sektor.trim(),
-                            farbe = farbe,
-                            grad = grad.trim(),
-                            gradBewertung = gradBewertung,
-                            tags = tags.joinToString(","),
-                            fotoPfad = fotoPfad,
-                            kommentar = kommentar.trim()
-                        )
-                        vm.save(b, isEdit = editId != null, onDone = onDone)
-                    },
-                    enabled = halle.isNotBlank() && name.isNotBlank() && grad.isNotBlank(),
-                    modifier = Modifier.fillMaxWidth()
-                ) { Text("Speichern") }
             }
+            Spacer(Modifier.height(12.dp))
+            androidx.compose.material3.Button(
+                onClick = {
+                    val b = Boulder(
+                        id = editId ?: 0,
+                        name = name.trim(),
+                        halle = halle.trim(),
+                        sektor = sektor.trim(),
+                        farbe = farbe,
+                        grad = grad.trim(),
+                        gradBewertung = gradBewertung,
+                        tags = tags.joinToString(","),
+                        fotoPfad = fotoPfad,
+                        kommentar = kommentar.trim()
+                    )
+                    vm.save(b, isEdit = editId != null, onDone = onDone)
+                },
+                enabled = halle.isNotBlank() && name.isNotBlank() && grad.isNotBlank(),
+                modifier = Modifier.fillMaxWidth()
+            ) { Text("Speichern") }
         }
     }
 
@@ -601,7 +619,7 @@ fun BoulderDetailScreen(
                                 style = MaterialTheme.typography.bodyMedium
                             )
                         }
-                        AssistChip(onClick = {}, label = { Text(g.typ.name) })
+                        AssistChip(onClick = {}, label = { Text(g.typ.label) })
                         Spacer(Modifier.width(8.dp))
                         Text(
                             "${g.versuche} ${if (g.versuche == 1) "Versuch" else "Versuche"}",

@@ -61,6 +61,7 @@ interface BoulderDao {
     @Query(
         "SELECT * FROM boulder WHERE name LIKE '%' || :q || '%' OR halle LIKE '%' || :q || '%' " +
             "OR sektor LIKE '%' || :q || '%' OR grad LIKE '%' || :q || '%' OR farbe LIKE '%' || :q || '%' " +
+            "OR tags LIKE '%' || :q || '%' " +
             "ORDER BY erstelltAm DESC"
     )
     fun search(q: String): Flow<List<Boulder>>

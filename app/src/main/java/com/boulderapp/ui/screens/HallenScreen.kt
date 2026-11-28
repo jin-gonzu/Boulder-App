@@ -60,6 +60,7 @@ private sealed interface HallenDialog {
 fun HallenScreen(vm: HallenViewModel) {
     val hallen by vm.hallen.collectAsState()
     var dialog by remember { mutableStateOf<HallenDialog?>(null) }
+    var loeschConfirm by remember { mutableStateOf(false) }
 
     Scaffold(
         topBar = { TopAppBar(title = { Text("Hallen") }) },
@@ -140,29 +141,44 @@ fun HallenScreen(vm: HallenViewModel) {
             },
             onDelete = {}
         )
-        is HallenDialog.Edit -> HalleDialog(
-            titel = "Halle bearbeiten",
-            initialName = d.halle.name,
-            initialSystem = d.halle.system,
-            initialStufenJson = d.halle.stufenJson,
-            loeschenSichtbar = true,
-            loeschenErlaubt = d.boulderCount == 0,
-            loeschHinweis = if (d.boulderCount > 0) {
-                "Noch ${d.boulderCount} Boulder in dieser Halle — Löschen nicht möglich."
-            } else null,
-            onDismiss = { dialog = null },
-            onSave = { name, system, stufen, onResult ->
-                vm.save(d.halle, name, system, stufen) { ok ->
-                    if (ok) dialog = null
-                    onResult(ok)
+        is HallenDialog.Edit -> {
+            HalleDialog(
+                titel = "Halle bearbeiten",
+                initialName = d.halle.name,
+                initialSystem = d.halle.system,
+                initialStufenJson = d.halle.stufenJson,
+                loeschenSichtbar = true,
+                loeschenErlaubt = d.boulderCount == 0,
+                loeschHinweis = if (d.boulderCount > 0) {
+                    "Noch ${d.boulderCount} Boulder in dieser Halle — Löschen nicht möglich."
+                } else null,
+                onDismiss = { dialog = null },
+                onSave = { name, system, stufen, onResult ->
+                    vm.save(d.halle, name, system, stufen) { ok ->
+                        if (ok) dialog = null
+                        onResult(ok)
+                    }
+                },
+                onDelete = {
+                    if (d.boulderCount == 0) loeschConfirm = true
                 }
-            },
-            onDelete = {
-                vm.delete(d.halle) { ok ->
-                    if (ok) dialog = null
-                }
+            )
+            if (loeschConfirm) {
+                ConfirmLoeschenDialog(
+                    titel = "Halle löschen?",
+                    text = "„${d.halle.name}“ wird endgültig gelöscht.",
+                    onConfirm = {
+                        vm.delete(d.halle) { ok ->
+                            if (ok) {
+                                dialog = null
+                                loeschConfirm = false
+                            }
+                        }
+                    },
+                    onDismiss = { loeschConfirm = false }
+                )
             }
-        )
+        }
         null -> Unit
     }
 }

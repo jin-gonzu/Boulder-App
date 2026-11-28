@@ -23,16 +23,20 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -108,7 +112,7 @@ fun LogbuchScreen(vm: LogbuchViewModel, onOpenBoulder: (Long) -> Unit) {
                                 }
                             }
                             Column(horizontalAlignment = Alignment.End) {
-                                AssistChip(onClick = {}, label = { Text(e.begehung.typ.name) })
+                                AssistChip(onClick = {}, label = { Text(e.begehung.typ.label) })
                                 Text(
                                     "${e.begehung.versuche} Vers.",
                                     style = MaterialTheme.typography.bodySmall
@@ -129,6 +133,8 @@ fun AddBegehungScreen(vm: AddBegehungViewModel, onDone: () -> Unit, onBack: () -
     var typ by remember { mutableStateOf(BegehungsTyp.TOP) }
     var versuche by remember { mutableStateOf("1") }
     var notiz by remember { mutableStateOf("") }
+    var datumMillis by remember { mutableStateOf(System.currentTimeMillis()) }
+    var datePickerOffen by remember { mutableStateOf(false) }
 
     Scaffold(
         topBar = {
@@ -156,10 +162,15 @@ fun AddBegehungScreen(vm: AddBegehungViewModel, onDone: () -> Unit, onBack: () -
                     FilterChip(
                         selected = typ == t,
                         onClick = { typ = t },
-                        label = { Text(t.name) }
+                        label = { Text(t.label) }
                     )
                 }
             }
+            Text("Datum", style = MaterialTheme.typography.labelLarge)
+            OutlinedButton(
+                onClick = { datePickerOffen = true },
+                modifier = Modifier.fillMaxWidth()
+            ) { Text(formatDatum(datumMillis)) }
             OutlinedTextField(
                 value = versuche,
                 onValueChange = { versuche = it.filter { c -> c.isDigit() } },
@@ -179,6 +190,7 @@ fun AddBegehungScreen(vm: AddBegehungViewModel, onDone: () -> Unit, onBack: () -
                     vm.save(
                         Begehung(
                             boulderId = vm.boulderId,
+                            datum = datumMillis,
                             typ = typ,
                             versuche = versuche.toIntOrNull()?.takeIf { it > 0 } ?: 1,
                             notiz = notiz.trim()
@@ -189,6 +201,24 @@ fun AddBegehungScreen(vm: AddBegehungViewModel, onDone: () -> Unit, onBack: () -
                 modifier = Modifier.fillMaxWidth()
             ) { Text("Speichern") }
         }
+    }
+
+    if (datePickerOffen) {
+        val pickerState = rememberDatePickerState(initialSelectedDateMillis = datumMillis)
+        DatePickerDialog(
+            onDismissRequest = { datePickerOffen = false },
+            confirmButton = {
+                TextButton(onClick = {
+                    pickerState.selectedDateMillis?.let {
+                        datumMillis = datumTagWechseln(datumMillis, it)
+                    }
+                    datePickerOffen = false
+                }) { Text("OK") }
+            },
+            dismissButton = {
+                TextButton(onClick = { datePickerOffen = false }) { Text("Abbrechen") }
+            }
+        ) { DatePicker(state = pickerState) }
     }
 }
 
@@ -202,6 +232,8 @@ fun BegehungBearbeitenDialog(
     var typ by remember(begehung.id) { mutableStateOf(begehung.typ) }
     var versuche by remember(begehung.id) { mutableStateOf(begehung.versuche.toString()) }
     var notiz by remember(begehung.id) { mutableStateOf(begehung.notiz) }
+    var datumMillis by remember(begehung.id) { mutableStateOf(begehung.datum) }
+    var datePickerOffen by remember(begehung.id) { mutableStateOf(false) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -219,10 +251,15 @@ fun BegehungBearbeitenDialog(
                         FilterChip(
                             selected = typ == t,
                             onClick = { typ = t },
-                            label = { Text(t.name) }
+                            label = { Text(t.label) }
                         )
                     }
                 }
+                Text("Datum", style = MaterialTheme.typography.labelLarge)
+                OutlinedButton(
+                    onClick = { datePickerOffen = true },
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text(formatDatum(datumMillis)) }
                 OutlinedTextField(
                     value = versuche,
                     onValueChange = { versuche = it.filter { c -> c.isDigit() } },
@@ -244,6 +281,7 @@ fun BegehungBearbeitenDialog(
                 onClick = {
                     onSave(
                         begehung.copy(
+                            datum = datumMillis,
                             typ = typ,
                             versuche = versuche.toIntOrNull()?.takeIf { it > 0 } ?: 1,
                             notiz = notiz.trim()
@@ -256,4 +294,22 @@ fun BegehungBearbeitenDialog(
             TextButton(onClick = onDismiss) { Text("Abbrechen") }
         }
     )
+
+    if (datePickerOffen) {
+        val pickerState = rememberDatePickerState(initialSelectedDateMillis = datumMillis)
+        DatePickerDialog(
+            onDismissRequest = { datePickerOffen = false },
+            confirmButton = {
+                TextButton(onClick = {
+                    pickerState.selectedDateMillis?.let {
+                        datumMillis = datumTagWechseln(datumMillis, it)
+                    }
+                    datePickerOffen = false
+                }) { Text("OK") }
+            },
+            dismissButton = {
+                TextButton(onClick = { datePickerOffen = false }) { Text("Abbrechen") }
+            }
+        ) { DatePicker(state = pickerState) }
+    }
 }

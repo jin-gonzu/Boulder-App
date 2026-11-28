@@ -75,7 +75,11 @@ data class Boulder(
     val erstelltAm: Long = System.currentTimeMillis()
 )
 
-enum class BegehungsTyp { FLASH, TOP, PROJEKT }
+enum class BegehungsTyp(val label: String) {
+    FLASH("Flash"),
+    TOP("Top"),
+    PROJEKT("Projekt")
+}
 
 @Entity(
     tableName = "begehung",

@@ -77,6 +77,9 @@ class AddBoulderViewModel(private val repo: BoulderRepository, private val editI
 
     suspend fun saveBitmap(bitmap: Bitmap): String = repo.saveBitmap(bitmap)
     suspend fun saveUri(uri: Uri): String? = repo.saveUri(uri)
+    suspend fun fotoLoeschen(pfad: String?) {
+        if (pfad != null) repo.deleteFoto(pfad)
+    }
 }
 
 class HallenViewModel(private val repo: BoulderRepository) : ViewModel() {

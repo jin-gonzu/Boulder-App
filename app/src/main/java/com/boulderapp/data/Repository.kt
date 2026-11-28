@@ -2,6 +2,7 @@ package com.boulderapp.data
 
 import android.content.Context
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.net.Uri
 import androidx.room.withTransaction
 import kotlinx.coroutines.Dispatchers
@@ -80,21 +81,52 @@ class BoulderRepository(private val db: AppDatabase, private val context: Contex
     fun perMonth() = db.begehungDao().countPerMonth()
     fun topByVersuche() = db.begehungDao().topByVersuche()
 
-    // Fotos lokal speichern
+    // Fotos lokal speichern (auf max. 1600px skaliert, damit Galerie-Fotos nicht riesig werden)
+    private val maxFotoKante = 1600
+
     suspend fun saveBitmap(bitmap: Bitmap): String = withContext(Dispatchers.IO) {
+        val seiten = maxOf(bitmap.width, bitmap.height)
+        val bmp = if (seiten > maxFotoKante) {
+            Bitmap.createScaledBitmap(
+                bitmap,
+                maxFotoKante * bitmap.width / seiten,
+                maxFotoKante * bitmap.height / seiten,
+                true
+            )
+        } else bitmap
         val dir = File(context.filesDir, "images").apply { mkdirs() }
         val file = File(dir, "img_${System.currentTimeMillis()}.jpg")
-        FileOutputStream(file).use { bitmap.compress(Bitmap.CompressFormat.JPEG, 90, it) }
+        FileOutputStream(file).use { bmp.compress(Bitmap.CompressFormat.JPEG, 85, it) }
         file.absolutePath
     }
 
     suspend fun saveUri(uri: Uri): String? = withContext(Dispatchers.IO) {
+        val bitmap = decodeDownscaled(uri) ?: return@withContext null
         val dir = File(context.filesDir, "images").apply { mkdirs() }
         val file = File(dir, "img_${System.currentTimeMillis()}.jpg")
-        context.contentResolver.openInputStream(uri)?.use { input ->
-            FileOutputStream(file).use { output -> input.copyTo(output) }
-        } ?: return@withContext null
+        FileOutputStream(file).use { bitmap.compress(Bitmap.CompressFormat.JPEG, 85, it) }
         file.absolutePath
+    }
+
+    private suspend fun decodeDownscaled(uri: Uri): Bitmap? = withContext(Dispatchers.IO) {
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        context.contentResolver.openInputStream(uri)?.use {
+            BitmapFactory.decodeStream(it, null, bounds)
+        }
+        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return@withContext null
+        var sample = 1
+        while (bounds.outWidth / (sample * 2) >= maxFotoKante &&
+            bounds.outHeight / (sample * 2) >= maxFotoKante
+        ) sample *= 2
+        val opts = BitmapFactory.Options().apply { inSampleSize = sample }
+        context.contentResolver.openInputStream(uri)?.use {
+            BitmapFactory.decodeStream(it, null, opts)
+        }
+    }
+
+    // Foto-Datei endgültig entfernen (beim Entfernen/Ersetzen im Formular)
+    suspend fun deleteFoto(pfad: String) = withContext(Dispatchers.IO) {
+        runCatching { File(pfad).delete() }
     }
 
     // Export als JSON (Backup / später Import)

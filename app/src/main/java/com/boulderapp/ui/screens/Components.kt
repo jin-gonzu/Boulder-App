@@ -6,6 +6,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import java.text.SimpleDateFormat
+import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 
@@ -39,6 +40,16 @@ fun farbeZuColor(name: String): Color = when (name.trim().lowercase()) {
 
 fun formatDatum(ts: Long): String =
     SimpleDateFormat("dd.MM.yyyy HH:mm", Locale.GERMANY).format(Date(ts))
+
+// Tag des DatePickers übernehmen, Uhrzeit des alten Zeitpunkts behalten
+fun datumTagWechseln(alt: Long, neuerTagMillis: Long): Long {
+    val altCal = Calendar.getInstance().apply { timeInMillis = alt }
+    val neuCal = Calendar.getInstance().apply { timeInMillis = neuerTagMillis }
+    altCal.set(Calendar.YEAR, neuCal.get(Calendar.YEAR))
+    altCal.set(Calendar.MONTH, neuCal.get(Calendar.MONTH))
+    altCal.set(Calendar.DAY_OF_MONTH, neuCal.get(Calendar.DAY_OF_MONTH))
+    return altCal.timeInMillis
+}
 
 @Composable
 fun ConfirmLoeschenDialog(
