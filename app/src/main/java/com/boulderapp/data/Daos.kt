@@ -83,6 +83,7 @@ interface BegehungDao {
     @Query(
         "SELECT begehung.*, boulder.id AS b_id, boulder.name AS b_name, boulder.halle AS b_halle, " +
             "boulder.sektor AS b_sektor, boulder.farbe AS b_farbe, boulder.grad AS b_grad, " +
+            "boulder.gradBewertung AS b_gradBewertung, " +
             "boulder.tags AS b_tags, boulder.fotoPfad AS b_fotoPfad, boulder.kommentar AS b_kommentar, " +
             "boulder.erstelltAm AS b_erstelltAm FROM begehung " +
             "INNER JOIN boulder ON begehung.boulderId = boulder.id ORDER BY begehung.datum DESC"

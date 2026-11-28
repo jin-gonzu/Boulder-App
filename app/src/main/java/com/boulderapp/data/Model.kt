@@ -53,6 +53,13 @@ data class HalleMitCount(
     @ColumnInfo(name = "boulderCount") val boulderCount: Int
 )
 
+// Subjektive Einschätzung, ob der Setter-Grad passt
+enum class GradBewertung(val label: String) {
+    PASST("Passt"),
+    ZU_LEICHT("Zu leicht"),
+    ZU_SCHWER("Zu schwer")
+}
+
 @Entity(tableName = "boulder")
 data class Boulder(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
@@ -61,6 +68,7 @@ data class Boulder(
     val sektor: String,
     val farbe: String,
     val grad: String,
+    val gradBewertung: GradBewertung? = null,
     val tags: String = "",
     val fotoPfad: String? = null,
     val kommentar: String = "",

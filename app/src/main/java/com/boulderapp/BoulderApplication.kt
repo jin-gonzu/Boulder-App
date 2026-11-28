@@ -39,11 +39,19 @@ class BoulderApplication : Application() {
                 )
             }
         }
+
+        // Fügt die subjektive Grad-Bewertung hinzu; bestehende Boulder
+        // bleiben unbewertet (NULL).
+        val MIGRATION_3_4 = object : Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE boulder ADD COLUMN gradBewertung TEXT")
+            }
+        }
     }
 
     val database by lazy {
         Room.databaseBuilder(this, AppDatabase::class.java, "boulder.db")
-            .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
+            .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
             .build()
     }
     val repository by lazy { BoulderRepository(database, applicationContext) }

@@ -60,6 +60,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import com.boulderapp.data.Boulder
+import com.boulderapp.data.GradBewertung
 import com.boulderapp.data.GradSystem
 import com.boulderapp.data.stufenAusJson
 import com.boulderapp.ui.AddBoulderViewModel
@@ -170,6 +171,7 @@ fun AddBoulderScreen(vm: AddBoulderViewModel, onDone: () -> Unit) {
     var sektor by remember { mutableStateOf("") }
     var farbe by remember { mutableStateOf(FARBEN.first()) }
     var grad by remember { mutableStateOf("") }
+    var gradBewertung by remember { mutableStateOf<GradBewertung?>(null) }
     var tags by remember { mutableStateOf(setOf<String>()) }
     var fotoPfad by remember { mutableStateOf<String?>(null) }
     var kommentar by remember { mutableStateOf("") }
@@ -190,6 +192,7 @@ fun AddBoulderScreen(vm: AddBoulderViewModel, onDone: () -> Unit) {
             sektor = b.sektor
             farbe = b.farbe
             grad = b.grad
+            gradBewertung = b.gradBewertung
             tags = b.tags.split(",").filter { it.isNotBlank() }.toSet()
             fotoPfad = b.fotoPfad
             kommentar = b.kommentar
@@ -375,6 +378,22 @@ fun AddBoulderScreen(vm: AddBoulderViewModel, onDone: () -> Unit) {
                 }
             }
             item {
+                Text("Passt die Schwierigkeit zum Setter-Grad?", style = MaterialTheme.typography.labelLarge)
+                Spacer(Modifier.height(4.dp))
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    GradBewertung.entries.forEach { bw ->
+                        FilterChip(
+                            selected = gradBewertung == bw,
+                            onClick = { gradBewertung = if (gradBewertung == bw) null else bw },
+                            label = { Text(bw.label) },
+                            leadingIcon = if (gradBewertung == bw) {
+                                { Icon(Icons.Filled.Check, null) }
+                            } else null
+                        )
+                    }
+                }
+            }
+            item {
                 Text("Tags", style = MaterialTheme.typography.labelLarge)
                 Spacer(Modifier.height(4.dp))
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -426,6 +445,7 @@ fun AddBoulderScreen(vm: AddBoulderViewModel, onDone: () -> Unit) {
                             sektor = sektor.trim(),
                             farbe = farbe,
                             grad = grad.trim(),
+                            gradBewertung = gradBewertung,
                             tags = tags.joinToString(","),
                             fotoPfad = fotoPfad,
                             kommentar = kommentar.trim()
@@ -526,6 +546,13 @@ fun BoulderDetailScreen(
                         style = MaterialTheme.typography.titleMedium,
                         color = MaterialTheme.colorScheme.primary
                     )
+                    if (b.gradBewertung != null) {
+                        Spacer(Modifier.width(8.dp))
+                        AssistChip(
+                            onClick = {},
+                            label = { Text("Setter-Grad: ${b.gradBewertung.label}") }
+                        )
+                    }
                 }
                 Text("${b.halle} · ${b.sektor}", style = MaterialTheme.typography.bodySmall)
             }

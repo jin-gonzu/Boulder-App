@@ -111,6 +111,7 @@ class BoulderRepository(private val db: AppDatabase, private val context: Contex
                 JSONObject()
                     .put("id", b.id).put("name", b.name).put("halle", b.halle)
                     .put("sektor", b.sektor).put("farbe", b.farbe).put("grad", b.grad)
+                    .put("gradBewertung", b.gradBewertung?.name ?: JSONObject.NULL)
                     .put("tags", b.tags).put("fotoPfad", b.fotoPfad ?: JSONObject.NULL)
                     .put("kommentar", b.kommentar).put("erstelltAm", b.erstelltAm)
             )
