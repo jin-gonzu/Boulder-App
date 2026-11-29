@@ -68,8 +68,8 @@ class BoulderRepository(private val db: AppDatabase, private val context: Contex
         if (b.aktiv) db.boulderDao().update(b)
     }
 
+    // Auch archivierte (inaktive) Boulder sind löschbar
     suspend fun deleteBoulder(b: Boulder) {
-        if (!b.aktiv) return
         b.fotoPfad?.let { File(it).delete() }
         db.boulderDao().delete(b)
     }

@@ -560,14 +560,14 @@ fun BoulderDetailScreen(
                     IconButton(onClick = onBack) { Icon(Icons.Filled.ArrowBack, "Zurück") }
                 },
                 actions = {
-                    // Inaktive Boulder sind schreibgeschützt: kein Bearbeiten/Löschen mehr
+                    // Inaktive Boulder sind schreibgeschützt: kein Bearbeiten/Archivieren mehr, aber löschbar
                     if (b.aktiv) {
                         IconButton(onClick = { onEdit(b.id) }) { Icon(Icons.Filled.Edit, "Bearbeiten") }
                         IconButton(onClick = { inaktivMarkieren = true }) {
                             Icon(Icons.Filled.Archive, "Als nicht aktiv markieren")
                         }
-                        IconButton(onClick = { boulderLoeschen = true }) { Icon(Icons.Filled.Delete, "Löschen") }
                     }
+                    IconButton(onClick = { boulderLoeschen = true }) { Icon(Icons.Filled.Delete, "Löschen") }
                 }
             )
         },
@@ -693,7 +693,7 @@ fun BoulderDetailScreen(
     if (inaktivMarkieren) {
         ConfirmLoeschenDialog(
             titel = "Als nicht aktiv markieren?",
-            text = "„${b.name}“ wird archiviert (z. B. Wand neu geschraubt) und kann danach nicht mehr bearbeitet, geloggt oder gelöscht werden.",
+            text = "„${b.name}“ wird archiviert (z. B. Wand neu geschraubt) und kann danach nicht mehr bearbeitet oder geloggt werden. Löschen bleibt möglich.",
             confirmText = "Markieren",
             onConfirm = { vm.deaktivieren(b) { inaktivMarkieren = false } },
             onDismiss = { inaktivMarkieren = false }
