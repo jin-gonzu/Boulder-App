@@ -1,3 +1,9 @@
+name: Release APK
+
+on:
+  push:
+    tags: ['v*']
+
 jobs:
   build:
     runs-on: ubuntu-latest
