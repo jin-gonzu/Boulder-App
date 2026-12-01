@@ -32,10 +32,32 @@ jobs:
           keyPassword=${{ secrets.KEY_PASSWORD }}
           EOF
 
-      - name: Release-APK bauen
-        run: ./gradlew assembleRelease
+      - name: Version aus Tag bestimmen
+        id: version
+        run: |
+          TAG=${GITHUB_REF#refs/tags/}
+          VERSION=$(echo "$TAG" | sed 's/^v//; s/-.*//')
+          VERSION_CODE=$(echo "$VERSION" | awk -F. '{ printf "%d%02d%02d", $1, $2, ($3 == "" ? 0 : $3) }')
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "version_code=$VERSION_CODE" >> "$GITHUB_OUTPUT"
 
-      - name: APK an Release anhängen
+      - name: Release-APK bauen
+        run: ./gradlew assembleRelease -PversionCode=${{ steps.version.outputs.version_code }} -PversionName=${{ steps.version.outputs.version }}
+
+      - name: version.json mit SHA256 erzeugen
+        run: |
+          APK=$(ls app/build/outputs/apk/release/*.apk)
+          SHA=$(sha256sum "$APK" | cut -d' ' -f1)
+          printf '{"tag":"%s","versionName":"%s","versionCode":%s,"sha256":"%s","apk":"%s"}\n' \
+            "${{ steps.version.outputs.tag }}" \
+            "${{ steps.version.outputs.version }}" \
+            "${{ steps.version.outputs.version_code }}" \
+            "$SHA" "$(basename "$APK")" > version.json
+
+      - name: APK und version.json an Release anhängen
         uses: softprops/action-gh-release@v2
         with:
-          files: app/build/outputs/apk/release/*.apk
+          files: |
+            app/build/outputs/apk/release/*.apk
+            version.json

@@ -4,22 +4,33 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Apartment
 import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.FitnessCenter
 import androidx.compose.material.icons.filled.MenuBook
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
 import androidx.navigation.NavType
@@ -45,8 +56,12 @@ import com.boulderapp.ui.screens.BoulderListScreen
 import com.boulderapp.ui.screens.HallenScreen
 import com.boulderapp.ui.screens.LogbuchScreen
 import com.boulderapp.ui.screens.StatistikScreen
+import com.boulderapp.update.UpdateManager
 
 class MainActivity : ComponentActivity() {
+
+    private val updateManager by lazy { UpdateManager(applicationContext, lifecycleScope) }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
@@ -54,6 +69,8 @@ class MainActivity : ComponentActivity() {
         setContent {
             BoulderAppTheme {
                 Surface(color = MaterialTheme.colorScheme.background) {
+                    val updateState by updateManager.state.collectAsStateWithLifecycle()
+                    LaunchedEffect(Unit) { updateManager.checkForUpdate() }
                     val nav = rememberNavController()
                     Scaffold(
                         bottomBar = { BottomBar(nav) }
@@ -129,9 +146,15 @@ class MainActivity : ComponentActivity() {
                             }
                         }
                     }
+                    UpdateDialog(state = updateState, manager = updateManager)
                 }
             }
         }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        updateManager.tryInstallPending()
     }
 }
 
@@ -161,5 +184,67 @@ fun BottomBar(nav: NavController) {
                 label = { Text(label) }
             )
         }
+    }
+}
+
+@Composable
+private fun UpdateDialog(state: UpdateManager.UiState, manager: UpdateManager) {
+    when (state) {
+        is UpdateManager.UiState.Available -> AlertDialog(
+            onDismissRequest = { manager.dismiss() },
+            title = { Text("Update verfügbar") },
+            text = {
+                Text("Version ${state.info.versionName} (${state.info.tag}) ist verfügbar. Jetzt herunterladen und installieren?")
+            },
+            confirmButton = {
+                TextButton(onClick = { manager.startDownload(state.info) }) { Text("Herunterladen") }
+            },
+            dismissButton = {
+                TextButton(onClick = { manager.dismiss() }) { Text("Später") }
+            }
+        )
+        is UpdateManager.UiState.Downloading -> AlertDialog(
+            onDismissRequest = {},
+            title = { Text("Update wird geladen") },
+            text = {
+                Column {
+                    Text("Version ${state.info.versionName} wird heruntergeladen …")
+                    Spacer(Modifier.height(8.dp))
+                    if (state.progress >= 0) {
+                        LinearProgressIndicator(
+                            progress = { state.progress / 100f },
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        Spacer(Modifier.height(4.dp))
+                        Text("${state.progress} %")
+                    } else {
+                        LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                    }
+                }
+            },
+            confirmButton = {}
+        )
+        is UpdateManager.UiState.ReadyToInstall -> AlertDialog(
+            onDismissRequest = { manager.dismiss() },
+            title = { Text("Update bereit") },
+            text = {
+                Text("Version ${state.info.versionName} wurde heruntergeladen und geprüft. Jetzt installieren?")
+            },
+            confirmButton = {
+                TextButton(onClick = { manager.install(state.file) }) { Text("Installieren") }
+            },
+            dismissButton = {
+                TextButton(onClick = { manager.dismiss() }) { Text("Später") }
+            }
+        )
+        is UpdateManager.UiState.Error -> AlertDialog(
+            onDismissRequest = { manager.dismiss() },
+            title = { Text("Update fehlgeschlagen") },
+            text = { Text(state.message) },
+            confirmButton = {
+                TextButton(onClick = { manager.dismiss() }) { Text("OK") }
+            }
+        )
+        else -> {}
     }
 }
