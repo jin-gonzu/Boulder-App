@@ -14,6 +14,7 @@ import androidx.compose.material.icons.filled.Apartment
 import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.FitnessCenter
 import androidx.compose.material.icons.filled.MenuBook
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
@@ -56,6 +57,7 @@ import com.boulderapp.ui.screens.BoulderDetailScreen
 import com.boulderapp.ui.screens.BoulderListScreen
 import com.boulderapp.ui.screens.HallenScreen
 import com.boulderapp.ui.screens.LogbuchScreen
+import com.boulderapp.ui.screens.SettingsScreen
 import com.boulderapp.ui.screens.StatistikScreen
 import com.boulderapp.update.UpdateManager
 import kotlinx.coroutines.launch
@@ -147,6 +149,9 @@ class MainActivity : ComponentActivity() {
                                     vm = viewModel(factory = factoryOf { StatistikViewModel(repo) })
                                 )
                             }
+                            composable("settings") {
+                                SettingsScreen(updateManager = updateManager)
+                            }
                         }
                     }
                     UpdateDialog(
@@ -171,7 +176,8 @@ fun BottomBar(nav: NavController) {
         "boulder" to (Icons.Filled.FitnessCenter to "Boulder"),
         "hallen" to (Icons.Filled.Apartment to "Hallen"),
         "logbuch" to (Icons.Filled.MenuBook to "Logbuch"),
-        "statistik" to (Icons.Filled.BarChart to "Statistik")
+        "statistik" to (Icons.Filled.BarChart to "Statistik"),
+        "settings" to (Icons.Filled.Settings to "Settings")
     )
     val current by nav.currentBackStackEntryAsState()
     NavigationBar {
