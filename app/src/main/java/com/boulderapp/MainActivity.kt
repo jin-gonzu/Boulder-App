@@ -27,6 +27,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -57,6 +58,7 @@ import com.boulderapp.ui.screens.HallenScreen
 import com.boulderapp.ui.screens.LogbuchScreen
 import com.boulderapp.ui.screens.StatistikScreen
 import com.boulderapp.update.UpdateManager
+import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
 
@@ -70,6 +72,7 @@ class MainActivity : ComponentActivity() {
             BoulderAppTheme {
                 Surface(color = MaterialTheme.colorScheme.background) {
                     val updateState by updateManager.state.collectAsStateWithLifecycle()
+                    val scope = rememberCoroutineScope()
                     LaunchedEffect(Unit) { updateManager.checkForUpdate() }
                     val nav = rememberNavController()
                     Scaffold(
@@ -146,7 +149,11 @@ class MainActivity : ComponentActivity() {
                             }
                         }
                     }
-                    UpdateDialog(state = updateState, manager = updateManager)
+                    UpdateDialog(
+                        state = updateState,
+                        manager = updateManager,
+                        onRetry = { scope.launch { updateManager.checkForUpdate() } }
+                    )
                 }
             }
         }
@@ -188,7 +195,11 @@ fun BottomBar(nav: NavController) {
 }
 
 @Composable
-private fun UpdateDialog(state: UpdateManager.UiState, manager: UpdateManager) {
+private fun UpdateDialog(
+    state: UpdateManager.UiState,
+    manager: UpdateManager,
+    onRetry: () -> Unit
+) {
     when (state) {
         is UpdateManager.UiState.Available -> AlertDialog(
             onDismissRequest = { manager.dismiss() },
@@ -242,7 +253,10 @@ private fun UpdateDialog(state: UpdateManager.UiState, manager: UpdateManager) {
             title = { Text("Update fehlgeschlagen") },
             text = { Text(state.message) },
             confirmButton = {
-                TextButton(onClick = { manager.dismiss() }) { Text("OK") }
+                TextButton(onClick = onRetry) { Text("Erneut versuchen") }
+            },
+            dismissButton = {
+                TextButton(onClick = { manager.dismiss() }) { Text("Schließen") }
             }
         )
         else -> {}

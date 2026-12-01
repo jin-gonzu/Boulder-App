@@ -10,6 +10,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.Environment
 import android.provider.Settings
+import android.util.Log
 import androidx.core.content.FileProvider
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -21,10 +22,12 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.io.File
+import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
 import java.security.MessageDigest
 
+private const val TAG = "UpdateManager"
 private const val RELEASES_BASE = "https://github.com/jin-gonzu/Boulder-App/releases"
 private const val VERSION_JSON_URL = "$RELEASES_BASE/latest/download/version.json"
 private const val UPDATE_FILE_NAME = "boulder-update.apk"
@@ -71,33 +74,40 @@ class UpdateManager(
     }
 
     suspend fun checkForUpdate() {
-        if (_state.value !is UiState.Idle) return
+        val current = _state.value
+        if (current is UiState.Downloading || current is UiState.ReadyToInstall) return
         _state.value = UiState.Checking
-        val info = withContext(Dispatchers.IO) { fetchLatestVersion() }
-        _state.value = if (info != null && info.versionCode > currentVersionCode()) {
-            UiState.Available(info)
-        } else {
-            UiState.Idle
+        try {
+            val info = withContext(Dispatchers.IO) { fetchLatestVersion() }
+            val installed = currentVersionCode()
+            Log.d(TAG, "check: latest=${info.tag} (${info.versionCode}), installed=$installed")
+            _state.value = if (info.versionCode > installed) {
+                UiState.Available(info)
+            } else {
+                UiState.Idle
+            }
+        } catch (e: Exception) {
+            Log.e(TAG, "check failed", e)
+            _state.value = UiState.Error("Update-Check fehlgeschlagen: ${e.message ?: e.javaClass.simpleName}")
         }
     }
 
-    private fun fetchLatestVersion(): VersionInfo? {
-        return try {
-            val conn = URL(VERSION_JSON_URL).openConnection() as HttpURLConnection
-            conn.connectTimeout = 10_000
-            conn.readTimeout = 10_000
-            if (conn.responseCode != HttpURLConnection.HTTP_OK) return null
-            val json = JSONObject(conn.inputStream.bufferedReader().readText())
-            VersionInfo(
-                tag = json.getString("tag"),
-                versionName = json.getString("versionName"),
-                versionCode = json.getLong("versionCode"),
-                sha256 = json.getString("sha256"),
-                apkName = json.getString("apk")
-            )
-        } catch (e: Exception) {
-            null
+    private fun fetchLatestVersion(): VersionInfo {
+        val conn = URL(VERSION_JSON_URL).openConnection() as HttpURLConnection
+        conn.connectTimeout = 10_000
+        conn.readTimeout = 10_000
+        val code = conn.responseCode
+        if (code != HttpURLConnection.HTTP_OK) {
+            throw IOException("HTTP $code für $VERSION_JSON_URL")
         }
+        val json = JSONObject(conn.inputStream.bufferedReader().readText())
+        return VersionInfo(
+            tag = json.getString("tag"),
+            versionName = json.getString("versionName"),
+            versionCode = json.getLong("versionCode"),
+            sha256 = json.getString("sha256"),
+            apkName = json.getString("apk")
+        )
     }
 
     private fun currentVersionCode(): Long {
